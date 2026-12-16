@@ -118,6 +118,7 @@ struct AIProviderTests {
         toolCatalogsAndTurnsEncodePerProvider()
         toolArgumentsSurviveArrivingInFragments()
         geminiThoughtSignaturesRoundTrip()
+        toolCallsWithoutIndicesStayApart()
         toolCapabilitiesFollowTheRoute()
         webSearchStaysOnTheVendorsOwnEndpoint()
         anthropicSearchesAndCitationsDecode()
@@ -236,6 +237,70 @@ struct AIProviderTests {
         expect(
             encoded.count == 2 && encoded.last?["extra_content"] == nil,
             "while a call with no signature sends no extra_content at all")
+    }
+
+    static func toolCallsWithoutIndicesStayApart() {
+        var single = AIStreamDecoder(shape: .openAICompatible)
+        let continued = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"call_1",\
+            "function":{"name":"fs__read","arguments":"{\\"pa"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"th\\":\\"/tmp\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+            """.utf8)
+        expect(
+            (try? single.feed(continued)) == [
+                .toolCallRequested(
+                    AIToolCall(id: "call_1", name: "fs__read", arguments: #"{"path":"/tmp"}"#))
+            ],
+            "a lone call reassembles without an index")
+
+        var decoder = AIStreamDecoder(shape: .openAICompatible)
+        let stream = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1",\
+            "function":{"name":"web__fetch","arguments":"{\\"url\\":"},\
+            "extra_content":{"google":{"thought_signature":"sig=="}}},\
+            {"id":"c2","function":{"name":"web__fetch","arguments":"{\\"url\\":\\"two\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c3",\
+            "function":{"name":"web__search","arguments":"{\\"query\\":\\"today\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"arguments":"\\"one\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+            """.utf8)
+        let calls = [
+            AIToolCall(id: "c1", name: "web__fetch", arguments: #"{"url":"one"}"#, thoughtSignature: "sig=="),
+            AIToolCall(id: "c2", name: "web__fetch", arguments: #"{"url":"two"}"#),
+            AIToolCall(id: "c3", name: "web__search", arguments: #"{"query":"today"}"#)
+        ]
+        expect(
+            (try? decoder.feed(stream)) == calls.map(AIStreamEvent.toolCallRequested),
+            "parallel calls without indices keep their own arguments and signatures")
+
+        for fragment in [
+            #"{"function":{"arguments":"{}"}}"#,
+            #"{"index":0,"id":"c2","function":{"arguments":"{}"}}"#,
+            #"{"index":1,"id":"c3","function":{"arguments":"{}"}}"#
+        ] {
+            var ambiguous = AIStreamDecoder(shape: .openAICompatible)
+            let stream = Data(
+                """
+                data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"name":"web__fetch"}},\
+                {"id":"c2","function":{"name":"web__fetch"}}]}}]}
+
+                data: {"choices":[{"delta":{"tool_calls":[\(fragment)]}}]}
+
+                """.utf8)
+            var refused = false
+            do { _ = try ambiguous.feed(stream) } catch { refused = true }
+            expect(refused && ambiguous.isTerminal, "an ambiguous fragment ends the stream: \(fragment)")
+        }
     }
 
     /// Only a route that can actually run one is ever offered a tool.
@@ -691,8 +756,10 @@ struct AIProviderTests {
         let gemini = Data(
             """
             {"models":[
+                {"name":"models/genie-4"},
                 {"name":"models/gemini-chat","displayName":"Gemini Chat",\
                  "supportedGenerationMethods":["generateContent"]},
+                {"name":"models/unknown","supportedGenerationMethods":null},
                 {"name":"models/gemini-embed","displayName":"Gemini Embed",\
                  "supportedGenerationMethods":["embedContent"]}
             ]}
