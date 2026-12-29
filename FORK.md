@@ -84,8 +84,9 @@ Selected fixes and one feature through upstream `6555f9c1` are integrated:
   same clip (#2116).
 - Quick Look with ⌘Y in File Search and Clipboard History (#2039, #2042).
 
-Two behaviors differ from upstream. A paste into one of Oncast's own fields, such as AI Chat, still lands
-there. Backups keep carrying pictures from notes. Clipboard text editing, folder and path search, wider
+Three behaviors differ from upstream. A paste into one of Oncast's own fields, such as AI Chat, still
+lands there. Backups keep carrying pictures from notes. Quick Look closes when the palette opens another
+screen. Clipboard text editing, folder and path search, wider
 calculator input and upstream widgets are not included.
 
 ## Build and run
