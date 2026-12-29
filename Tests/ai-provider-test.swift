@@ -250,6 +250,7 @@ struct AIProviderTests {
 
             data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
+
             """.utf8)
         expect(
             (try? single.feed(continued)) == [
@@ -273,6 +274,7 @@ struct AIProviderTests {
 
             data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
+
             """.utf8)
         let calls = [
             AIToolCall(id: "c1", name: "web__fetch", arguments: #"{"url":"one"}"#, thoughtSignature: "sig=="),
@@ -295,6 +297,7 @@ struct AIProviderTests {
                 {"id":"c2","function":{"name":"web__fetch"}}]}}]}
 
                 data: {"choices":[{"delta":{"tool_calls":[\(fragment)]}}]}
+
 
                 """.utf8)
             var refused = false
