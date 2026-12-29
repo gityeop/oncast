@@ -126,22 +126,14 @@ enum FileSearchActionsMenu {
         result: FileSearchResult, core: AppCore, target: PasteTarget?
     ) -> PopoverMenuContent {
         let coordinator = core.fileSearchCoordinator
-        let quickLook =
-            QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory)
-            ? [
-                PopoverMenuItem(title: "Quick Look", systemImage: "eye", shortcut: "⌘Y") {
-                    coordinator.toggleQuickLook(result)
-                }
-            ] : []
-        let items = [
+        var items = [
             PopoverMenuItem(
                 title: result.isDirectory ? "Open Folder" : "Open File",
                 systemImage: result.isDirectory ? "folder" : "doc", shortcut: "↵"
             ) { coordinator.open(result) },
             PopoverMenuItem(
                 title: "Show in Finder", systemImage: "folder", shortcut: "⌘↵"
-            ) { coordinator.showInFinder(result) }
-        ] + quickLook + [
+            ) { coordinator.showInFinder(result) },
             PopoverMenuItem(title: "Share…", systemImage: "square.and.arrow.up") {
                 coordinator.share(result)
             },
@@ -164,6 +156,12 @@ enum FileSearchActionsMenu {
                 shortcut: "⌃X", isDestructive: true
             ) { coordinator.trash(result) }
         ]
+        if QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory) {
+            items.insert(
+                PopoverMenuItem(title: "Quick Look", systemImage: "eye", shortcut: "⌘Y") {
+                    coordinator.toggleQuickLook(result)
+                }, at: 2)
+        }
         return PopoverMenuContent(header: result.name, items: items)
     }
 
