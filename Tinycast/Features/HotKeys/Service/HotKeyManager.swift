@@ -71,8 +71,8 @@ final class HotKeyManager {
     private let boundExtensionCommandKey = "boundExtensionCommandEntryIDs"
 
     func start(
-        customCommandIDs: Set<UUID>, quicklinkIDs: Set<UUID>, windowLayoutIDs: Set<UUID>,
-        windowRoomIDs: Set<UUID>, customWindowSizeIDs: Set<UUID>, quickActionIDs: Set<UUID>
+        customCommandIDs: Set<UUID>, quicklinkIDs: Set<UUID>?, windowLayoutIDs: Set<UUID>,
+        windowRoomIDs: Set<UUID>, customWindowSizeIDs: Set<UUID>, quickActionIDs: Set<UUID>?
     ) {
         prune(key: boundCustomCommandKey, live: customCommandIDs) { .customCommand(id: $0) }
         prune(key: boundQuicklinkKey, live: quicklinkIDs) { .quicklink(id: $0) }
@@ -377,8 +377,9 @@ final class HotKeyManager {
         UserDefaults.standard.set(Array(set), forKey: key)
     }
 
-    /// Drops bindings whose item is gone, deleted while Tinycast wasn't running.
-    private func prune(key: String, live: Set<UUID>, action: (UUID) -> HotKeyAction) {
+    /// Only a successful read can confirm deletion, so an unavailable library passes nil.
+    private func prune(key: String, live: Set<UUID>?, action: (UUID) -> HotKeyAction) {
+        guard let live else { return }
         let stored = Set(boundIDs(key: key))
         for id in stored.subtracting(live) {
             UserDefaults.standard.removeObject(forKey: action(id).defaultsKey)
