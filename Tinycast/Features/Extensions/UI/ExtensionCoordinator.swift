@@ -75,7 +75,7 @@ final class ExtensionCoordinator {
         if paletteCoordinator.isShowing(.extensionCommand),
             extensions.running == ExtensionCommandRef(entryID: entryID)
         {
-            paletteCoordinator.hidePalette()
+            paletteCoordinator.hidePalette(.setAside)
             return
         }
         runExtensionCommand(entry)
@@ -190,7 +190,10 @@ final class ExtensionCoordinator {
             if let fallbackText, !fallbackText.isEmpty { palette.query = fallbackText }
         case .noView, .menuBar:
             // A no-view command's own HUD is the feedback, so the palette gets out of the way.
-            if launchType == .userInitiated { paletteCoordinator.hidePalette(restoreFocus: false) }
+            // Set aside, because the command itself may still say what its close leaves behind.
+            if launchType == .userInitiated {
+                paletteCoordinator.hidePalette(.setAside, restoreFocus: false)
+            }
         }
         Task {
             await extensions.run(
@@ -220,7 +223,9 @@ final class ExtensionCoordinator {
         Task {
             if await extensions.popNavigation() { return }
             await extensions.stop()
-            if !palette.pop() { paletteCoordinator.hidePalette() }
+            // Stopping takes a turn, in which a shortcut may have opened something else.
+            guard palette.mode == .extensionCommand, extensions.running == nil else { return }
+            paletteCoordinator.leaveScreen()
         }
     }
 
@@ -251,10 +256,19 @@ final class ExtensionCoordinator {
     /// True while an OAuth authorization flow is actively awaiting callback.
     var isAuthorizing: Bool { extensions.isAuthorizing }
 
-    func dismissForPaste() -> InjectionTarget? { paletteCoordinator.dismissForPaste() }
+    func dismissForPaste() -> InjectionTarget? { paletteCoordinator.dismissForPaste(.setAside) }
 
-    func closeMainWindow() {
-        paletteCoordinator.hidePalette(restoreFocus: false)
+    func closeMainWindow(_ options: ExtensionCloseOptions) {
+        if options.clearsRootSearch { palette.clearRootSearch() }
+        let dismissal = options.popToRoot.dismissal
+        if paletteCoordinator.isVisible {
+            paletteCoordinator.hidePalette(dismissal, restoreFocus: false)
+        } else if dismissal != .setAside,
+            palette.mode == .extensionCommand || palette.mode == .launcher
+        {
+            // Already closed, so only a stated wish changes how long its own screen is kept.
+            paletteCoordinator.settle(dismissal)
+        }
     }
 
     func focusMainWindow() {
@@ -296,5 +310,15 @@ final class ExtensionCoordinator {
             tone: alert.isDestructive ? .danger : .neutral,
             confirmRole: alert.isDestructive ? .destructive : .standard,
             dismissTitle: alert.dismissTitle)
+    }
+}
+
+extension ExtensionCloseOptions.PopToRoot {
+    fileprivate var dismissal: PaletteDismissal {
+        switch self {
+        case .default: .setAside
+        case .immediate: .finished
+        case .suspended: .held
+        }
     }
 }

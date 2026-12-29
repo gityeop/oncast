@@ -108,6 +108,8 @@ struct ClipboardScreen: PaletteScreen {
     private func follow(from old: ClipFollowKey, to new: ClipFollowKey) {
         // A nil `old.id` is the first load landing, not a row that moved.
         guard old.id != nil else { return }
+        // A clip copied while the palette is set aside must not take the picked row's place.
+        guard vm.isVisible else { return }
         let rows = rows
         if vm.query.trimmingCharacters(in: .whitespaces).isEmpty, old.id != new.id, let id = new.id,
             let index = rows.firstIndex(where: { $0.id == id })

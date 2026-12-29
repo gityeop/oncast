@@ -71,6 +71,8 @@ private struct SelectionFollowing: ViewModifier {
                 align()
             }
             .onChange(of: scroll) { _, scroll in begin(scroll.kind) }
+            // A list whose rows arrive after its screen comes back mounts with the intent in place.
+            .onAppear { if scroll.kind == .follow { begin(.follow) } }
     }
 
     private func begin(_ kind: ScrollIntent.Kind) {

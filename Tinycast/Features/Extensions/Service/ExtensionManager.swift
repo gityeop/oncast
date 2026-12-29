@@ -24,7 +24,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     /// The command whose session is live, if any.
     private(set) var running: ExtensionCommandRef?
     /// The command waits on a browser sign-in; resetting the palette now would end it.
-    var isSigningIn: Bool { bridge.isSigningIn }
+    var isAwaitingSignIn: Bool { running != nil && (bridge.isSigningIn || isAuthorizing) }
     var isPresentingSystemDialog: Bool { bridge.isPresentingSystemDialog }
     /// Toasts the running command asked for, newest last.
     private(set) var toasts: [ExtensionToast] = []
@@ -915,8 +915,8 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
 
     func dismissForPaste() -> InjectionTarget? { coordinator?.dismissForPaste() }
 
-    func closeMainWindow(clearRootSearch: Bool) {
-        coordinator?.closeMainWindow()
+    func closeMainWindow(_ options: ExtensionCloseOptions) {
+        coordinator?.closeMainWindow(options)
     }
 
     func focusMainWindow() {

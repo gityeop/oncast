@@ -113,10 +113,7 @@ final class CustomCommandCoordinator {
 
     func cancelCustomCommandEditing() {
         guard core.palette.mode == .customCommandEditor else { return }
-        if !core.palette.pop(preservingSelection: true) {
-            paletteCoordinator.hidePalette()
-            core.palette.prepare(mode: .launcher)
-        }
+        paletteCoordinator.leaveScreen(preservingSelection: true)
         editor = nil
     }
 

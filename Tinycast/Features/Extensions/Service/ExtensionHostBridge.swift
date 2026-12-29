@@ -14,7 +14,7 @@ protocol ExtensionHostContext: AnyObject {
     var applicationURLs: [URL] { get }
 
     func dismissForPaste() -> InjectionTarget?
-    func closeMainWindow(clearRootSearch: Bool)
+    func closeMainWindow(_ options: ExtensionCloseOptions)
     func focusMainWindow()
     /// Bring the palette back after a command hid it — what `raycast://` means to an extension.
     func reopenPalette()
@@ -355,8 +355,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             systemDialogDepth -= 1
             if systemDialogDepth == 0 { context?.focusMainWindow() }
         case "close":
-            let options = arguments.first?.objectValue ?? [:]
-            context?.closeMainWindow(clearRootSearch: options["clearRootSearch"]?.boolValue ?? false)
+            context?.closeMainWindow(ExtensionCloseOptions(arguments.first))
         case "popToRoot":
             context?.popToRoot()
         case "clearSearchBar":
@@ -391,6 +390,9 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             return nil
 
         case "showHUD":
+            if let options = ExtensionCloseOptions.stated(in: arguments[safe: 1]) {
+                context.closeMainWindow(options)
+            }
             context.showHUD(arguments.first?.stringValue ?? "")
             return nil
 

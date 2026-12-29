@@ -12,11 +12,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private(set) weak var previousOwnWindow: NSWindow?
     /// What the palette covered when it was summoned, for anything pasted or expanded into it.
     private(set) var previousTarget: InjectionTarget?
-    private var popToRootTimer: Timer?
-    // Reopen beat the timeout, so select the preserved query.
-    private var queryWasPreserved = false
-    /// Set by a pop to root while hidden and spent by the next show: that screen is already fresh.
-    private(set) var isPoppedToRoot = false
+    /// The screen came back as it was left, so typing replaces the query it came back with.
+    private var selectsQueryOnKey = false
     /// Resolved once per show; the top edge is the one that must not drift.
     private var anchor: CGPoint?
     /// Live only between mouse-down and mouse-up on a drag handle; nil means a move was ours.
@@ -49,7 +46,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         self.core = core
         super.init()
         quickLook.onKeyLost = { [unowned core] in
-            core.paletteCoordinator.hidePalette(restoreFocus: false)
+            core.paletteCoordinator.hidePalette(.setAside, restoreFocus: false)
         }
     }
 
@@ -67,9 +64,9 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// The palette's own view, for AppKit UI that must be anchored to it rather than drawn.
     var anchorView: NSView? { panel?.isVisible == true ? panel?.contentView : nil }
 
-    func show() {
+    func show(selectingQuery: Bool = false) {
         Signposts.interval("PaletteWindowController.show") {
-            isPoppedToRoot = false
+            selectsQueryOnKey = selectingQuery
             core.palette.focusToken = UUID()
             let key = NSApp.keyWindow
             // A mode switch must keep the editor or app that held the caret at summon time.
@@ -181,7 +178,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         ImageThumbnail.purgePreviews()
         FilePreviewThumbnail.purgePreviews()
         IconCache.purgeFitted()
-        schedulePopToRoot()
         guard restoreFocus else { return }
         // Our own window first: it is still open, and activating another app would bury it.
         if let own = previousOwnWindow, own.isVisible {
@@ -189,48 +185,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         } else {
             previousApp?.activate()
         }
-    }
-
-    /// Pop to Root Search: reset now, or after the delay unless a reopen consumes it.
-    private func schedulePopToRoot() {
-        guard !core.extensions.isSigningIn else { return }
-        popToRootTimer?.invalidate()
-        let timeout = core.settings.popToRootTimeout
-        guard timeout != .immediately else {
-            popToRoot()
-            return
-        }
-        popToRootTimer = Timer.scheduledTimer(withTimeInterval: timeout.interval, repeats: false) {
-            [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.core.extensions.isAuthorizing else { return }
-                self.popToRootTimer = nil
-                self.popToRoot()
-            }
-        }
-    }
-
-    /// The screen only: a conversation is not a typed query, and `Opens To` decides its lifetime.
-    private func popToRoot() {
-        core.palette.prepare(mode: .launcher)
-        isPoppedToRoot = true
-    }
-
-    /// Skip the Pop to Root Search delay, for a close that means to reset as well as hide.
-    func popToRootNow() {
-        guard !core.extensions.isAuthorizing else { return }
-        popToRootTimer?.invalidate()
-        popToRootTimer = nil
-        popToRoot()
-    }
-
-    /// True while a hidden palette keeps its screen: a reset is pending, or a sign-in holds it.
-    func consumePreservedState() -> Bool {
-        guard let timer = popToRootTimer else { return core.extensions.isSigningIn }
-        timer.invalidate()
-        popToRootTimer = nil
-        queryWasPreserved = true
-        return true
     }
 
     // MARK: - NSWindowDelegate
@@ -250,7 +204,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             panel?.level = .normal
             return
         }
-        core.paletteCoordinator.hidePalette(restoreFocus: false)
+        core.paletteCoordinator.hidePalette(.setAside, restoreFocus: false)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -262,8 +216,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             if let context = panel?.fieldEditorContext {
                 core.inputSourceSwitcher.applySession(to: context)
             }
-            if queryWasPreserved {
-                queryWasPreserved = false
+            if selectsQueryOnKey {
+                selectsQueryOnKey = false
                 panel?.selectAllFieldEditorText()
             }
         }

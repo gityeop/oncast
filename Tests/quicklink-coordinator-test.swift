@@ -370,6 +370,12 @@ final class PaletteCoordinator {
     }
     var isVisible: Bool { window.isVisible }
     func hidePalette(restoreFocus: Bool = true) { window.isVisible = false }
+    func leaveScreen(preservingSelection: Bool) {
+        if !state.pop(preservingSelection: preservingSelection) {
+            window.isVisible = false
+            state.prepare(mode: .launcher)
+        }
+    }
 }
 
 @MainActor

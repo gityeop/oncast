@@ -276,8 +276,8 @@ a mail being written — through the same `onRowClick(drag:)` the clipboard uses
 explains. Copy matters more here than there: every result is the user's own file, and on the boot
 volume a plain file-URL drag would default to moving it. The image is the row's fitted tile, already
 warm by the time a pointer can reach it; a landed drop hides the palette through
-`PaletteCoordinator.dragLanded()`. There is no stat first: a result is at most the Pop to Root Search
-delay old, since the reset clears its session.
+`PaletteCoordinator.dragLanded()`. There is no stat first: the rows stay while the
+screen is set aside and follow the index as they do on screen, and the reset clears them.
 
 ## In the launcher
 

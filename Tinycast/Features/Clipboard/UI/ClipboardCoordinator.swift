@@ -122,7 +122,8 @@ final class ClipboardCoordinator {
         clipboardManager.prepareForTinycastPasteboardMutation()
         var sequence = continuingPasteSequence(at: now)
         while let item = sequence.next(in: clipboardStore.items) {
-            if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
+            // The walk is not over, so it never counts as finished.
+            paletteCoordinator.hidePalette(.setAside)
             // An image or file gone from disk writes nothing, so the press moves on to the next.
             guard Paster.write(item, store: clipboardStore) else { continue }
             sequence.recordPaste(changeCount: NSPasteboard.general.changeCount, at: now)
@@ -275,6 +276,8 @@ final class ClipboardCoordinator {
 
     /// Select `item`'s row as currently filtered; a moved row isn't always index 0.
     private func selectClip(_ item: ClipboardItem) {
+        // A paste that closed the palette has already left the screen the row was on.
+        guard palette.mode == .clipboard else { return }
         palette.selection =
             clipboardStore.rowIndex(
                 of: item, in: palette.query, filter: palette.clipboardFilter) ?? 0

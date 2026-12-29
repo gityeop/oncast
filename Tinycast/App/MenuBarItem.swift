@@ -19,7 +19,7 @@ struct MenuBarMenu: View {
 
     var body: some View {
         Button("Open \(appName)") {
-            AppCore.shared.paletteCoordinator.showPalette(mode: .launcher)
+            AppCore.shared.paletteCoordinator.showPalette(mode: .launcher, restoreAnyMode: true)
         }
         // Read through Observation, so switching the feature off takes the row with it.
         if AppCore.shared.settings.clipboardEnabled {

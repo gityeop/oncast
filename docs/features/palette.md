@@ -64,16 +64,6 @@ Window activation does not request another search refocus after a shortcut's arg
 Closing a palette menu explicitly restores search focus after its panel returns key status.
 `prepare` is one of four motions over the screen — see [Navigation](#navigation).
 
-Hiding schedules Pop to Root Search, and `PaletteWindowController.popToRoot` is its only path: the
-palette returns to the launcher _and_ chat starts a new conversation, at once or after
-`popToRootTimeout`, unless a re-summon inside that window consumes the pending reset first. An
-unfinished chat is a thing being done, exactly like a typed query, so the screen and the conversation
-are reset together rather than the screen alone. A reply still streaming is one exception — it was
-asked for, and resetting would throw the answer away. Nothing is lost either way: a conversation is
-written to Chat History, and the AI Chat window's sidebar, as soon as it has a message. The other is
-an extension's browser sign-in: while `ExtensionManager.isSigningIn`, hiding schedules no reset and a
-re-summon counts as preserved, because a reset would stop the command and cancel its sign-in.
-
 Each `PaletteMode` maps to one type conforming to `PaletteScreen`, and the protocol is what keeps the
 selection invariant honest: a screen exposes `rows` as its single source of visible order, and the
 palette indexes into it. Adding a mode means adding a conformer, not a branch in `RootPaletteView`.
@@ -116,6 +106,42 @@ below); every other mode stays off the ring, and is reached by a command or a gl
 Uninstall only from a launcher app's Actions menu, scoped to that app. Chat is skipped whole when
 `aiEnabled` is off, which leaves the launcher ↔ clipboard flip the ring replaced.
 
+### Closing and reopening
+
+**Finished means an empty root search next time; put down for a moment means the same screen for as long
+as Pop to Root Search says.** `PaletteCoordinator.hidePalette(_:)` is the only way out, and the
+`PaletteDismissal` it is given is the only thing that decides what the next open shows:
+
+| Dismissal | Who passes it | Next open |
+| --- | --- | --- |
+| `.finished`, the default | Escape, ⌘W, and any built-in action that closes the palette: opening, copying, pasting, dragging out | an empty root search |
+| `.setAside` | a click outside, switching apps, the Oncast shortcut, a screen's own shortcut pressed again, sequential paste, an extension closing the window | the screen as it was left, until `popToRootTimeout` |
+| `.held` | an extension's `PopToRootType.Suspended` | the screen as it was left, however long that is |
+
+A new action that closes the palette therefore needs no argument, and nothing resets the screen on its
+own. `PaletteRetention` turns the reason, the setting and the clock into a deadline; `Immediately` makes
+`.setAside` a reset. The rules that hold it together:
+
+- **The deadline is checked on the next open as well as by its timer**, on `ContinuousClock`: a Mac that
+  slept through the delay has let it pass.
+- **Hiding a palette that is already hidden does nothing.** A shortcut can join a meeting or run a
+  command while a screen is set aside, and that screen is not its to reset or to keep longer.
+- **A browser sign-in outlives any dismissal**, `ExtensionManager.isAwaitingSignIn`, because a reset
+  would stop the command and cancel it. A delay that runs out meanwhile is looked at again every
+  `PaletteRetention.signInRecheck`.
+- **A screen that ends goes through `leaveScreen()`**: back to the one under it, or out. It works on a
+  hidden palette too, since an extension stops and an editor saves asynchronously.
+- **A returning screen finds the picked row by id.** `noteSetAside` reads it and `restorePickedRow` looks
+  it up, because a copied clip or a refreshed file search moves the rows underneath. File Search keeps
+  its rows while set aside; menus and windows are read again.
+
+`showPalette(mode: .launcher, restoreAnyMode: true)` is "open Oncast": the shortcut, the menu bar item
+and the Dock all bring back whatever was set aside, and keep whatever is already up. The Oncast shortcut
+closes the palette from any screen, so ⌘⎋ is the way to the root search without closing.
+
+Only the screen is reset. A Quick AI conversation is not a typed query: **Opens To** decides on the way
+in whether the next summon continues it ([ai.md](ai.md)), and editor drafts live as long as their form.
+
 ### Navigation
 
 **The summon decides where a screen sits, not the mode.** `PaletteCoordinator.navigate(to:)` is the
@@ -124,7 +150,7 @@ becomes the step back; a hidden one is being _summoned_, so the new screen is a 
 behind it. Every mode command and every global hotkey funnels through `showPalette`, which calls it —
 so typing "Clipboard History" at the root and pressing ↵ leaves a step back to the search that found
 it, while the Clipboard History hotkey does not. **The launcher is the exception, because it is the
-root** — ⌘Space over an open clipboard opens the root search with nothing behind it, rather than
+root** — ⌘⎋ over an open clipboard opens the root search with nothing behind it, rather than
 stacking the launcher over the screen it replaced. Nothing per-feature encodes this.
 
 `PaletteState` holds the screens below `mode` as `[PaletteFrame]` — mode, query and selection, enough
@@ -159,8 +185,8 @@ is the step Escape would have taken had that screen been reached by typing its n
 whole stack for that same root search from any depth.
 
 `EscapeKeyBehavior` (General settings) can trade the walk back for the old behavior: under
-`closeAndPopToRoot` an empty field closes the window and resets it immediately, whatever Pop to Root
-Search says. Clearing the query is still the first press either way.
+`closeAndPopToRoot` an empty field closes the window from any depth, and the next open is the root
+search, as after every Escape that closes. Clearing the query is still the first press either way.
 
 The header draws a back chevron on **every** screen but the launcher: leaving is what the icon
 slot means once you are off the root, and a slot that changed shape with provenance would read

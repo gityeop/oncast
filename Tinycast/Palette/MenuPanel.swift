@@ -156,7 +156,7 @@ final class MenuPanelController {
             if stayedInPalette {
                 onDismiss()
             } else {
-                core?.paletteCoordinator.hidePalette(restoreFocus: false)
+                core?.paletteCoordinator.hidePalette(.setAside, restoreFocus: false)
             }
         }
     }
