@@ -26,6 +26,9 @@ A backup carries five independently selectable categories, ticked on export and 
   asserts the produced file contains neither `/Users` nor `/Library` — the analogue of
   `settings-backup-test`'s `snippetsEnabled` check, and for the same reason: this file gets sent to
   people.
+- **A selected library must be readable.** Export fails if Quicklinks is unavailable, the clipboard
+  query fails or a chosen document folder cannot be listed. An unused default Notes or Snippets
+  folder counts as empty. An available, empty Quicklinks library still exports an empty replacement.
 - **The file carries a format version and a reader accepts only its own.** That is a guard, not a
   migration: the comparison is `==`, so an older and a newer file fail identically and by the same
   statement. Writing it any other way is the first line of a migration, and the project has none.
@@ -79,6 +82,10 @@ built in memory to encode and again to decode; a line per clip is one small enco
 `FileHandle` on the way out and one mapped read on the way back. Splitting on `\n` is legal precisely
 because a newline inside a clip is escaped as `\n` by the encoder and can never appear raw —
 `backup-archive-test` asserts the line count equals the clip count for exactly that reason.
+
+**Markdown selection.** Export includes visible regular files with a case-insensitive `.md`
+extension at the top level of each folder. A linked Markdown file travels under the link's name
+with the target's contents. A directory ending in `.md` contributes nothing.
 
 **AppleArchive, LZFSE, and a deliberately narrow keyset.** `"TYP,PAT,DAT,MOD,MTM"` rather than
 `.defaultForArchive`: no `UID`/`GID`, which would restore another Mac's numeric owner, and no `IDX`,

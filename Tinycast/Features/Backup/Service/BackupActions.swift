@@ -61,7 +61,7 @@ enum BackupActions {
         guard let destination = chooseSaveLocation(named: "Oncast", type: .tinycastBackup) else {
             throw CancellationError()
         }
-        let plan = BackupComposer.plan(categories, from: core)
+        let plan = try BackupComposer.plan(categories, from: core)
         return try await Task.detached(priority: .userInitiated) {
             let staging = try BackupStaging()
             defer { staging.discard() }
@@ -246,8 +246,8 @@ enum BackupActions {
             : "Saved "
                 + categories.map(\.descriptor.label)
                 .joined(separator: ", ") + "."
-        if result.missingImages > 0 {
-            text += " \(result.missingImages) images were unavailable and skipped."
+        if result.unavailableClips > 0 {
+            text += " \(result.unavailableClips) clipboard items were unavailable and skipped."
         }
         return text
     }

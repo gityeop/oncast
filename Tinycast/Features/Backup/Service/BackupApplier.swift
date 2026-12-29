@@ -93,7 +93,7 @@ enum BackupApplier {
     }
 
     private static func applySnippets(_ bundle: BackupBundle, to core: AppCore) async throws -> Int {
-        let documents = bundle.documents(in: bundle.snippetsDirectory, extension: "md")
+        let documents = bundle.documents(in: bundle.snippetsDirectory)
         guard !documents.isEmpty else { return 0 }
         // Started first, so imported snippets reach the launcher at once rather than on relaunch.
         if core.settings.snippetsEnabled { await core.snippetsStore.start() }
@@ -110,7 +110,7 @@ enum BackupApplier {
     }
 
     private static func applyNotes(_ bundle: BackupBundle, to core: AppCore) async -> Int {
-        let documents = bundle.documents(in: bundle.notesDirectory, extension: "md")
+        let documents = bundle.documents(in: bundle.notesDirectory)
         guard !documents.isEmpty else { return 0 }
         return await core.notesStore.importNotes(
             documents.map {
