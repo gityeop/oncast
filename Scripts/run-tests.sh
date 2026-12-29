@@ -212,6 +212,7 @@ run clipboard-text-test    Tinycast/Features/Clipboard/Model/*.swift Tinycast/Pl
                            Tinycast/Features/Clipboard/Service/ClipboardTextIndexer.swift \
                            Tinycast/Features/Clipboard/Service/ClipboardTextWorker.swift \
                            Tinycast/Platform/ProcessExit.swift
+run quick-look-policy-test Tinycast/Platform/QuickLookPolicy.swift
 run pasteboard-test        Tinycast/Platform/PasteboardFiles.swift \
                            Tinycast/Features/Clipboard/Model/ClipboardStore.swift \
                            Tinycast/Platform/Images/ImageDerivative.swift \
