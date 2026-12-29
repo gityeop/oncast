@@ -68,6 +68,26 @@ Small upstream fixes that apply cleanly to Oncast are integrated, through upstre
 Exchange rates still come from the existing provider rather than tinycast.dev, and the upstream
 Notes auto-height change is not included.
 
+## Upstream updates — December 29, 2026
+
+Selected fixes and one feature through upstream `6555f9c1` are integrated:
+
+- Small fixes: the Light/Dark toast (#1806), Toggle Hidden Files on macOS 27 (#1932), image copies from
+  sandboxed apps (#1904), HTML-only and RTF-only copies (#1787), minimized windows in Search Windows
+  (#1670), application folders reached through a symlink (#1482), calculating on a converted value
+  (#1618), Gemini model discovery and parallel tool calls (#2127), and the Full Disk Access button's
+  hint (#2120).
+- Data safety, from #2177: note edits typed during a create or switch are saved, quicklink and custom
+  Quick Action shortcuts survive a library that fails to load, a backup fails rather than leaving out
+  a folder it could not read, and a clipboard restore counts only what it stored.
+- Paste goes to the app or note the palette was opened from, and a blocked sequential paste retries the
+  same clip (#2116).
+- Quick Look with ⌘Y in File Search and Clipboard History (#2039, #2042).
+
+Two behaviors differ from upstream. A paste into one of Oncast's own fields, such as AI Chat, still lands
+there. Backups keep carrying pictures from notes. Clipboard text editing, folder and path search, wider
+calculator input and upstream widgets are not included.
+
 ## Build and run
 
 The launcher includes an **Excalidraw** command that opens the bundled editor inside Oncast, with a
