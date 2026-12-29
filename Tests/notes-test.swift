@@ -24,6 +24,8 @@ struct NotesTests {
         try await testCollectionMutationsFlushTheDraft()
         try await testStoreRecoversFromFailures()
         try await testStoreRelocates()
+        try await testLateEditsSurviveNavigation()
+        try await testLateSaveFailureKeepsTheDraft()
 
         print(failures == 0 ? "Notes tests passed" : "\(failures) tests failed")
         exit(failures == 0 ? 0 : 1)
@@ -686,6 +688,68 @@ struct NotesTests {
                 && store.notesDirectory == second.notesDirectory)
         check("a folder that fails to load leaves no old note open", store.activeID == nil)
         store.stop()
+    }
+
+    /// Runs `navigate` up to its first suspension, types into the open note, then lets it finish.
+    private static func typing(
+        _ text: String, into store: NotesStore, during navigate: @escaping @MainActor () async -> Bool
+    ) async -> Bool {
+        let navigation = Task.immediate { await navigate() }
+        store.updateSource(text)
+        return await navigation.value
+    }
+
+    private static func testLateEditsSurviveNavigation() async throws {
+        let root = temporaryRoot("late-edits")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        _ = await store.create()
+        let first = try require(store.activeID)
+
+        let created = await typing("typed while creating", into: store) { await store.create() }
+        let second = try require(store.activeID)
+        check(
+            "creating a note saves what was typed into the old one meanwhile",
+            try created && second != first && store.source.isEmpty
+                && repository.load(first).source == "typed while creating"
+                && repository.list().count == 2)
+
+        let selected = await typing("typed while switching", into: store) { await store.select(first) }
+        check(
+            "switching notes saves what was typed into the old one meanwhile",
+            try selected && store.activeID == first && store.source == "typed while creating"
+                && repository.load(second).source == "typed while switching")
+    }
+
+    private static func testLateSaveFailureKeepsTheDraft() async throws {
+        let root = temporaryRoot("late-failure")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        _ = await store.create()
+        let first = try require(store.activeID)
+        let file = repository.fileURL(for: first)
+        let away = root.appendingPathComponent("Away")
+        let fm = FileManager.default
+        try fm.moveItem(at: file, to: away)
+        try fm.createDirectory(at: file, withIntermediateDirectories: false)
+
+        let created = await typing("last edit", into: store) { await store.create() }
+        check(
+            "a late edit that can't be saved keeps its note open",
+            !created && store.activeID == first && store.source == "last edit" && store.isDirty)
+
+        try fm.removeItem(at: file)
+        try fm.moveItem(at: away, to: file)
+        let saved = await store.retrySave()
+        let retried = await store.create()
+        check(
+            "retrying opens the note already created rather than a second one",
+            try saved && retried && store.activeID != first && store.source.isEmpty
+                && repository.load(first).source == "last edit" && repository.list().count == 2)
     }
 
     private static func testMarkdownParser() {
