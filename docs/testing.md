@@ -131,6 +131,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `emoji-test` | `Emoji/Model/EmojiCatalog.swift`, `EmojiGridGeometry.swift`, the generated data and keyword packs |
 | `emoji-search-test` | `Emoji/Service/EmojiIndex.swift`, `FrequentEmojiStore.swift`, `Scripts/gen-emoji.js`'s keyword format, multilingual search |
 | `palette-navigation-test` | `Palette/PaletteState.swift`'s screen motions — `prepare`, `replace`, `push`, `pop` |
+| `palette-reopen-test` | `PaletteCoordinator`, `PaletteRetention`, `PaletteState`, `FileSearchSession`, `ExtensionCloseOptions` — every way of closing × screen × delay |
 | `palette-selection-test` | `Features/PaletteRowIndex.swift` |
 | `interface-size-test` | `DesignSystem/InterfaceMetrics.swift`, `Features/Settings/InterfaceSize.swift`, `Extensions/Model/ExtensionFormMetrics.swift` |
 | `form-input-test` | Native field/textarea sizing, editing alignment, placeholders, Tab, Unicode selection, undo and code fonts |
@@ -399,8 +400,14 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 
 ### Core
 
-- Palette hotkey opens the launcher; pressing it again closes it; Escape clears a non-empty query,
-  then hides on a second press; clicking away closes it
+- Palette hotkey opens the launcher; pressing it again closes it, from any screen; Escape clears a
+  non-empty query, then hides on a second press; clicking away closes it
+- With Pop to Root Search at 90 seconds, leave File Search with a query, a type filter and a row far down:
+  a click outside, another app, the palette hotkey and File Search's own hotkey all come back to the same
+  row; Escape, ⌘W, opening and pasting come back to an empty root search. Repeat in Clipboard History and
+  an extension. Copy something while Clipboard History is set aside: the picked entry is still picked
+- With it at **Immediately**, every one of those comes back to an empty root search
+- An extension's browser sign-in survives any close, and the palette returns to it
 - Search a mode command (Clipboard History, Search Emoji, Search Quicklinks, Search Files, Quick AI)
   and run it: Escape returns to the launcher **with the query still typed and the row still
   selected**, and the next press clears it. The same screen from its own global hotkey hides the
@@ -411,8 +418,8 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
   whatever macOS does with it
 - A bare ⌫ in an empty field walks the same path Escape does
 - General ▸ Escape Key Behavior set to `Close window and pop to root`: Escape on any screen closes
-  the window, and reopening lands on the root search whatever Pop to Root Search says
-- Reopening focuses the search field with an empty query, in the same position and at the same size
+  the window rather than stepping back, and reopening lands on the root search
+- Reopening focuses the search field, in the same position and at the same size
 - Compact mode: typing expands it, and the search bar does **not** shift vertically during the swap
 - With a CJK IME: the placeholder clears as soon as composition starts and the composing text never
   overlaps it; cancelling composition brings the placeholder back, and the list filters only once the

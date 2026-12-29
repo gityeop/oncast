@@ -290,9 +290,7 @@ final class LauncherCoordinator {
         }
     }
 
-    /// A shortcut runs these with nothing open, where a plain hide would still reset palette state.
     private func dismissPalette() {
-        guard paletteCoordinator.isVisible else { return }
         paletteCoordinator.hidePalette(restoreFocus: false)
     }
 

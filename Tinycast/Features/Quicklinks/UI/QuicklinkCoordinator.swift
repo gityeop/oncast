@@ -293,10 +293,7 @@ final class QuicklinkCoordinator {
 
     func cancelQuicklinkEditing() {
         guard core.palette.mode == .quicklinkEditor else { return }
-        if !core.palette.pop(preservingSelection: true) {
-            paletteCoordinator.hidePalette()
-            core.palette.prepare(mode: .launcher)
-        }
+        paletteCoordinator.leaveScreen(preservingSelection: true)
         editor = nil
     }
 

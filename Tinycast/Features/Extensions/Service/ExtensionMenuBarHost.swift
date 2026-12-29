@@ -31,7 +31,7 @@ final class ExtensionMenuBarHost: ExtensionHostContext {
     func stop() { oauth.cancel() }
     func enableInteraction() { isInteractive = true }
     func dismissForPaste() -> InjectionTarget? { InjectionTarget.current() }
-    func closeMainWindow(clearRootSearch: Bool) {}
+    func closeMainWindow(_ options: ExtensionCloseOptions) {}
     func focusMainWindow() {}
     func reopenPalette() { coordinator?.reopenPalette(hasRunningCommand: false) }
     func popToRoot() {}

@@ -167,6 +167,15 @@ struct RootPaletteView: View {
         selection(count: screen.rows.count)
     }
 
+    private func rowIDs(of screen: some PaletteScreen) -> [AnyHashable] {
+        screen.rows.map { AnyHashable($0.id) }
+    }
+
+    private func pickedRowID() -> AnyHashable? {
+        let ids = rowIDs(of: screen)
+        return ids.isEmpty ? nil : ids[selection(count: ids.count)]
+    }
+
     private var menuOpen: Bool { openMenu != nil }
 
     // MARK: - Popover menu content
@@ -469,6 +478,10 @@ struct RootPaletteView: View {
                 if menuOpen { closeMenus() }
                 land()
             }
+            .onChange(of: vm.restoreToken) {
+                vm.restorePickedRow(in: rowIDs(of: screen))
+                scroll = ScrollIntent(kind: .follow)
+            }
             // ⌘. arrives as a token rather than a key press. See `PaletteState.pinChordToken`.
             .onChange(of: vm.pinChordToken) { performShortcut(.pin) }
             .onChange(of: vm.queryRewriteToken) {
@@ -492,6 +505,7 @@ struct RootPaletteView: View {
             // The first show builds this view after `prepare`, so no handler saw that reset.
             .onAppear {
                 searchFocused = !screen.hidesSearchField
+                vm.pickedRowID = pickedRowID
                 land()
                 focusPendingArgument()
             }
@@ -598,10 +612,6 @@ struct RootPaletteView: View {
                     goBack()
                 case .hidePalette:
                     core.paletteCoordinator.hidePalette()
-                    // This behavior promises a root search on reopen, whatever the delay says.
-                    if settings.escapeKeyBehavior == .closeAndPopToRoot {
-                        core.paletteCoordinator.popToRootNow()
-                    }
                 }
                 return .handled
             }
@@ -1521,7 +1531,7 @@ struct RootPaletteView: View {
             core.extensionCoordinator.exitExtensionScreen()
             return
         }
-        if !vm.pop() { core.paletteCoordinator.hidePalette() }
+        core.paletteCoordinator.leaveScreen()
     }
 
     private var launcherHeader: some View {

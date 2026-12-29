@@ -161,10 +161,7 @@ final class SnippetCoordinator {
 
     func cancelSnippetEditing() {
         guard palette.mode == .snippetEditor else { return }
-        if !palette.pop(preservingSelection: true) {
-            paletteCoordinator.hidePalette()
-            palette.prepare(mode: .launcher)
-        }
+        paletteCoordinator.leaveScreen(preservingSelection: true)
         editor = nil
     }
 

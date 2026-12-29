@@ -315,6 +315,9 @@ final class AppCore {
             quicklinks.load()
             quicklinkCoordinator.applyQuicklinksPresence()
             appleShortcutCoordinator.applyPresence()
+            paletteCoordinator.isAwaitingSignIn = { [weak self] in
+                self?.extensions.isAwaitingSignIn ?? false
+            }
             paletteCoordinator.onLauncherShown = { [weak self] in
                 self?.appleShortcutCoordinator.refresh()
             }

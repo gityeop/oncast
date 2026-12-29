@@ -84,7 +84,15 @@ Selected fixes and one feature through upstream `6555f9c1` are integrated:
   same clip (#2116).
 - Quick Look with ⌘Y in File Search and Clipboard History (#2039, #2042).
 
-Three behaviors differ from upstream. A paste into one of Oncast's own fields, such as AI Chat, still
+What the launcher shows when it is opened again also differs. Upstream keeps the last screen for the Pop
+to Root Search delay however it was closed. Here Escape, ⌘W and an action that closes the window finish
+the errand, so the next open is an empty root search. A click outside, another app, the Oncast shortcut
+and a screen's own shortcut only set it aside, so the screen, its query, filter and picked row return
+within the delay. The Oncast shortcut closes the window from any screen, and ⌘Esc goes to the root search.
+Extensions follow the delay unless they pass `popToRootType` or `clearRootSearch`. See
+[Closing and reopening](docs/features/palette.md#closing-and-reopening).
+
+Three smaller behaviors differ from upstream. A paste into one of Oncast's own fields, such as AI Chat, still
 lands there. Backups keep carrying pictures from notes. Quick Look closes when the palette opens another
 screen. Clipboard text editing, folder and path search, wider
 calculator input and upstream widgets are not included.

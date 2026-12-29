@@ -28,7 +28,7 @@ final class QuickAICoordinator {
         // Not `togglePalette`: the open policy decides a chat only on the way in.
         if paletteCoordinator.isShowing(.ai) {
             guard reveal else {
-                paletteCoordinator.hidePalette()
+                paletteCoordinator.hidePalette(.setAside)
                 return
             }
         } else {

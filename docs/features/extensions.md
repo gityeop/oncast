@@ -434,11 +434,12 @@ screens hold (see [palette.md](palette.md)).
 - **Feedback** — `showToast` replaces the current toast, a glass pill that takes the footer menu button's place and is
   lit by its style's colour. Hovering turns its mark into an ×, and clicking anywhere but its button dismisses it and
   gives the menu button back. A failure toast's button is always **Copy** (title and message); any other style shows
-  the command's primary action; `showHUD` is a centred pill, and `confirmAlert`
+  the command's primary action; `showHUD` is a centred pill that leaves the window up unless the call
+  passes `popToRootType` or `clearRootSearch`, which close it as `closeMainWindow` does; `confirmAlert`
   goes through `DialogController` like every other question the app asks. Its dialog sits at
   `.dialog`, above the palette's `.palette`, so a view command keeps its screen behind it — and
-  the palette does not dismiss while it is up (`AppCore.isShowingDialog`), because dismissing pops to
-  root, which would tear the command down before its `await confirmAlert(…)` ever returns.
+  the palette does not dismiss while it is up (`AppCore.isShowingDialog`), because a dismissal
+  that resets the screen would tear the command down before its `await confirmAlert(…)` ever returns.
 - **Command arguments** — a command declaring `arguments` shows inline fields sized to their
   placeholders, right after the typed text. Tab walks search field → each
   argument → back; Left/Right do the same only when their caret reaches a field boundary. Returning
@@ -723,6 +724,13 @@ extension name and `providerId`. Only a command the user opened can start a sign
 then. While the browser is up the palette hides, but Pop to Root Search holds off, because resetting
 would stop the command and cancel the sign-in. Summoning the palette meanwhile returns to the waiting
 command, and the palette comes back on its own when the redirect lands.
+
+**Closing the window** — `closeMainWindow`, `Clipboard.paste` and a no-view launch set the screen aside,
+so Pop to Root Search decides how long it stays ([palette.md](palette.md#closing-and-reopening)).
+`ExtensionCloseOptions` reads what the extension says instead: `PopToRootType.Immediate` resets to the
+root search, `Suspended` keeps the screen until the next open even under **Immediately**, and
+`clearRootSearch` empties the root query, on screen or under the command. Running a view command again
+from its own shortcut starts it over.
 
 **Node built-ins** — `path`, `fs` (+ `fs/promises`, `createReadStream`/`createWriteStream`, a snapshot-backed `opendir`, and
 the descriptor calls `tar` unpacks through), `os`,

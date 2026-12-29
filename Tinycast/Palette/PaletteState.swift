@@ -35,6 +35,12 @@ final class PaletteState {
     var resetToken = UUID()
     /// Bumped when an action reorders the list, so the highlight scrolls back into view.
     var followToken = UUID()
+    /// Bumped when a set-aside screen comes back, so its list finds the picked row again.
+    private(set) var restoreToken = UUID()
+    /// The row picked when the palette was set aside; the list may have moved it since.
+    @ObservationIgnored private(set) var heldRowID: AnyHashable?
+    /// Reads the highlighted row from the mounted screen, the only place its rows are known.
+    @ObservationIgnored var pickedRowID: (() -> AnyHashable?)?
     /// Bumped when an action rewrites the query, so the field lands with the caret after it.
     private(set) var queryRewriteToken = UUID()
     /// AppKit binds ⌘. to `cancelOperation:`, so the field editor eats it before `onKeyPress`.
@@ -85,6 +91,32 @@ final class PaletteState {
 
     func noteVisible(_ visible: Bool) {
         isVisible = visible
+    }
+
+    func noteSetAside() {
+        heldRowID = pickedRowID?()
+    }
+
+    func noteRestored() {
+        restoreToken = UUID()
+    }
+
+    /// Puts the highlight back on the row it was left on; one that is gone leaves the index alone.
+    func restorePickedRow(in rowIDs: [AnyHashable]) {
+        guard let heldRowID, let index = rowIDs.firstIndex(of: heldRowID) else { return }
+        self.heldRowID = nil
+        selection = index
+    }
+
+    /// Empties the root search wherever it sits: on screen, or under the screen opened from it.
+    func clearRootSearch() {
+        if mode == .launcher {
+            query = ""
+            selection = 0
+        }
+        backStack = backStack.map { frame in
+            frame.mode == .launcher ? PaletteFrame(mode: .launcher, query: "", selection: 0) : frame
+        }
     }
 
     var canGoBack: Bool { !backStack.isEmpty }
@@ -154,6 +186,7 @@ final class PaletteState {
         emojiCategoryFilter = .all
         emojiGridColumnsOverride = nil
         forceExpanded = false
+        heldRowID = nil
         dropHoverHighlight()
         menuOpen = false
         menuQuery = ""
