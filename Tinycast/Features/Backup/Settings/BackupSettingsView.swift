@@ -242,7 +242,9 @@ struct BackupSettingsView: View {
             // Staged files are adopted by the stores during apply, so the tree goes either way.
             discardStagedBackup()
             backupFile = nil
-            if let summary { backupStatus = .success(BackupActions.summaryText(summary)) }
+            guard let summary else { return }
+            let text = BackupActions.summaryText(summary)
+            backupStatus = summary.problems.isEmpty ? .success(text) : .failure(text)
         }
     }
 

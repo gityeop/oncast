@@ -11,7 +11,8 @@ extension UTType {
 enum BackupActions {
     struct RaycastOutcome {
         var summary: SettingsBackup.ApplySummary
-        var clipboardImported: Int
+        /// nil when the batch was refused; the rest of the import still applied.
+        var clipboardImported: Int?
         var snippetsImported: Int
         var snippetsNeedEnabling: Bool
         /// Set when the snippet files couldn't be written; the rest of the import still applied.
@@ -125,7 +126,7 @@ enum BackupActions {
             else { return }
             await present(
                 core: core, title: "Backup Imported", message: summaryText(summary),
-                symbol: importSymbol, tone: .success)
+                symbol: importSymbol, tone: summary.problems.isEmpty ? .success : .danger)
         } catch {
             await present(
                 core: core, title: "Import Failed", message: error.localizedDescription,
@@ -264,8 +265,10 @@ enum BackupActions {
     static func raycastText(_ outcome: RaycastOutcome) -> String {
         var parts: [String] = []
         if let applied = appliedText(outcome.summary) { parts.append(applied) }
-        if outcome.clipboardImported > 0 {
-            parts.append("Imported \(outcome.clipboardImported) clipboard entries.")
+        if let imported = outcome.clipboardImported {
+            if imported > 0 { parts.append("Imported \(imported) clipboard entries.") }
+        } else {
+            parts.append(BackupApplier.clipboardImportFailedText)
         }
         if outcome.snippetsImported > 0 {
             let noun = outcome.snippetsImported == 1 ? "snippet" : "snippets"
