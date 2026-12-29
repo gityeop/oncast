@@ -90,10 +90,9 @@ final class ClipboardCoordinator {
     }
 
     func paste(_ item: ClipboardItem) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
+        let target = paletteCoordinator.dismissForPaste()
         // A paste promotes the item, so follow it and keep the moved row highlighted.
-        if Paster.paste(item, store: clipboardStore, previousApp: previous) {
+        if Paster.paste(item, store: clipboardStore, into: target) {
             selectClip(item)
         } else {
             reportUnavailable(item)
@@ -102,17 +101,15 @@ final class ClipboardCoordinator {
 
     /// A file's path stays valid text after the file goes, so this never reports it missing.
     func pasteAsPlainText(_ item: ClipboardItem) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        if Paster.pastePlainText(item, store: clipboardStore, previousApp: previous) {
+        let target = paletteCoordinator.dismissForPaste()
+        if Paster.pastePlainText(item, store: clipboardStore, into: target) {
             selectClip(item)
         }
     }
 
     func pasteKeepingWindowOpen(_ item: ClipboardItem) {
-        if !windowController.pasteKeepingWindowOpen(item, store: clipboardStore) {
-            reportUnavailable(item)
-        }
+        guard Paster.write(item, store: clipboardStore) else { return reportUnavailable(item) }
+        Paster.pasteContents(into: paletteCoordinator.pasteTarget, delivery: .inPlace)
     }
 
     /// Each press pastes the next older entry into the app in front, never promoting it.
@@ -120,16 +117,23 @@ final class ClipboardCoordinator {
         let now = Date()
         // Dropped rather than queued, so a held shortcut cannot paste a burst of entries.
         if let pasteSequence, pasteSequence.isSettling(at: now) { return }
-        guard let target = paletteCoordinator.targetApp else { return }
+        guard let target = paletteCoordinator.pasteTarget else { return }
         // A copy made just before the press must reach history, or the walk starts one entry late.
         clipboardManager.prepareForTinycastPasteboardMutation()
         var sequence = continuingPasteSequence(at: now)
         while let item = sequence.next(in: clipboardStore.items) {
             if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
             // An image or file gone from disk writes nothing, so the press moves on to the next.
-            guard Paster.pasteInPlace(item, store: clipboardStore, into: target) else { continue }
+            guard Paster.write(item, store: clipboardStore) else { continue }
             sequence.recordPaste(changeCount: NSPasteboard.general.changeCount, at: now)
             pasteSequence = sequence
+            Paster.pasteContents(
+                into: target, delivery: .inPlace,
+                completion: { [weak self] delivered, count in
+                    guard let self, !delivered, NSPasteboard.general.changeCount == count else { return }
+                    pasteSequence?.retryLastPaste(changeCount: count)
+                    core.showMessage("Couldn’t paste. The item is on the clipboard.", tone: .danger)
+                })
             return
         }
         core.showMessage("Nothing left to paste", tone: .neutral)
@@ -144,10 +148,18 @@ final class ClipboardCoordinator {
         return PasteSequence(history: clipboardStore.items, changeCount: changeCount, now: now)
     }
 
-    /// A write only fails on a vanished file, and a palette that just closes explains nothing.
+    /// A palette that just closes explains nothing.
     private func reportUnavailable(_ item: ClipboardItem) {
-        guard item.kind == .file else { return }
-        core.showMessage("That file has moved or been deleted.", tone: .danger)
+        switch item.kind {
+        case .text: return
+        case .image: core.showMessage("That image is no longer available.", tone: .danger)
+        case .file: core.showMessage("That file has moved or been deleted.", tone: .danger)
+        }
+    }
+
+    func delete(_ item: ClipboardItem) {
+        clipboardStore.remove(item)
+        windowController.quickLook.close()
     }
 
     /// Both the ⌃⇧X chord and the menu row land here, so neither can skip the confirmation.
@@ -159,6 +171,7 @@ final class ClipboardCoordinator {
                 symbol: PaletteMode.clipboard.systemImage, confirmTitle: "Delete All")
         else { return }
         clearHistory()
+        windowController.quickLook.close()
     }
 
     /// Reachable with the feature off, so what was kept before can still be erased afterwards.
@@ -187,6 +200,12 @@ final class ClipboardCoordinator {
         guard let url = clipURL(for: item) else { return }
         paletteCoordinator.hidePalette(restoreFocus: false)
         AppLauncher.showInFinder(url)
+    }
+
+    func toggleQuickLook(_ item: ClipboardItem) {
+        guard let url = clipURL(for: item) else { return }
+        // A captured image's file is named by UUID.
+        windowController.quickLook.toggle(url, title: item.kind == .image ? "Image" : nil)
     }
 
     /// Nil only for a vanished file, which the HUD reports rather than hand over a dead path.
@@ -222,11 +241,7 @@ final class ClipboardCoordinator {
                 // A stat on an unmounted or network volume can stall, so it stays off the main actor.
                 let exists = await Task.detached { FileManager.default.fileExists(atPath: path) }.value
                 try Task.checkCancellation()
-                guard exists else {
-                    return item.kind == .file
-                        ? reportUnavailable(item)
-                        : core.showMessage("That image is no longer available.", tone: .danger)
-                }
+                guard exists else { return reportUnavailable(item) }
                 let text = try await ClipboardTextWorker.extract(item)
                 guard !text.isEmpty else { return core.showMessage("No text found", tone: .neutral) }
                 guard NSPasteboard.general.changeCount == changeCount else {

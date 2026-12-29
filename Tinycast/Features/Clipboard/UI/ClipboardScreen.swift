@@ -28,7 +28,7 @@ struct ClipboardScreen: PaletteScreen {
     func actions(at selection: Int) -> PopoverMenuContent? {
         guard let item = item(at: selection) else { return nil }
         return ClipboardActionsMenu.content(
-            item: item, core: core, store: store, target: vm.pasteTarget)
+            item: item, core: core, target: vm.pasteTarget)
     }
 
     func activate(at selection: Int) {
@@ -46,6 +46,10 @@ struct ClipboardScreen: PaletteScreen {
             return true
         case .pin: return pin(at: selection)
         case .favoriteSlot(let index): return activatePinned(at: index)
+        case .quickLook:
+            guard let item = item(at: selection), item.offersQuickLook else { return false }
+            core.clipboardCoordinator.toggleQuickLook(item)
+            return true
         case .copyText:
             guard let item = item(at: selection), item.offersTextExtraction else { return false }
             core.clipboardCoordinator.copyImageText(item)
@@ -92,7 +96,7 @@ struct ClipboardScreen: PaletteScreen {
     /// ⌘⌫ / ⌃X — the screen owns the chord whether or not a row sits under the selection.
     private func delete(at selection: Int) {
         guard let item = item(at: selection) else { return }
-        store.remove(item)
+        core.clipboardCoordinator.delete(item)
     }
 
     /// ⌃⇧X — mirrors the Actions row, confirmation included; pinned entries go with the rest.
@@ -166,7 +170,7 @@ private struct ClipFollowKey: Equatable {
 @MainActor
 enum ClipboardActionsMenu {
     static func content(
-        item: ClipboardItem, core: AppCore, store: ClipboardStore, target: PasteTarget?
+        item: ClipboardItem, core: AppCore, target: PasteTarget?
     ) -> PopoverMenuContent {
         let defaultAction = core.settings.clipboardDefaultAction
         // Chord order puts the default first, beside the ↵ it answers.
@@ -220,6 +224,12 @@ enum ClipboardActionsMenu {
                     core.clipboardCoordinator.revealClip(item)
                 })
         }
+        if item.offersQuickLook {
+            items.append(
+                PopoverMenuItem(title: "Quick Look", systemImage: "eye", shortcut: "⌘Y") {
+                    core.clipboardCoordinator.toggleQuickLook(item)
+                })
+        }
         if item.kind == .file {
             items.append(
                 PopoverMenuItem(title: "Open", systemImage: "arrow.up.forward.app") {
@@ -235,7 +245,7 @@ enum ClipboardActionsMenu {
                 title: "Delete Entry", systemImage: "trash", startsSection: true, shortcut: "⌃X",
                 isDestructive: true
             ) {
-                store.remove(item)
+                core.clipboardCoordinator.delete(item)
             })
         items.append(
             PopoverMenuItem(
@@ -267,6 +277,13 @@ enum ClipboardActionsMenu {
         case .image: return "Image"
         case .file: return (item.filePath as NSString?)?.lastPathComponent ?? "File"
         }
+    }
+}
+
+extension ClipboardItem {
+    fileprivate var offersQuickLook: Bool {
+        guard let path = imagePath ?? filePath else { return false }
+        return QuickLookPolicy.supports(URL(filePath: path, directoryHint: .inferFromPath))
     }
 }
 

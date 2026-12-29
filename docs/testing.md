@@ -126,6 +126,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
 | `clipboard-test` | `Clipboard/Model/ClipboardStore.swift`, `ClipboardFilter.swift`, `ClipboardFileKind.swift`, the colour trio |
 | `clipboard-thumbnail-test` | `Platform/Images/ImageThumbnail.swift` copies against the real store — a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper |
+| `quick-look-policy-test` | `Platform/QuickLookPolicy.swift` — the types the system previews, the ones it draws as an icon, and a folder named like a file |
 | `pasteboard-test` | `Clipboard/Service/ClipboardManager.swift` capture and `Paster.write` — what a Finder copy reads as, and what a file or image entry writes back |
 | `emoji-test` | `Emoji/Model/EmojiCatalog.swift`, `EmojiGridGeometry.swift`, the generated data and keyword packs |
 | `emoji-search-test` | `Emoji/Service/EmojiIndex.swift`, `FrequentEmojiStore.swift`, `Scripts/gen-emoji.js`'s keyword format, multilingual search |
@@ -135,6 +136,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `form-input-test` | Native field/textarea sizing, editing alignment, placeholders, Tab, Unicode selection, undo and code fonts |
 | `palette-placement-test` | `DesignSystem/Theme.swift`, `Palette/PalettePlacement.swift` |
 | `hotkey-test` | `HotKeys/Model/DoubleTapModifier.swift`, `DoubleTapDetector.swift`, `GlobeTapDetector.swift`, `HotKeyBinding.swift`, `HotKeySpelling.swift`, `HyperKey.swift`, `HotKeyAction.swift`, `Service/KeyShortcut.swift`, and the command→action mapping in `Launcher/Model/CommandID.swift` |
+| `hotkey-prune-test` | `HotKeys/Service/HotKeyManager.swift` with its registration engines, every action refused so no real chord is claimed |
 | `fallback-test` | `Launcher/Model/Fallback.swift`, plus the `CommandID` and `Quicklink` ids it is built from |
 | `dictionary-test` | `Dictionary/Model/DictionaryEntry.swift`, `DictionaryMarkup.swift` — a real XHTML record and the plain-text fallback, read into page blocks |
 | `callout-test` | `DesignSystem/Theme.swift`, `HotKeys/UI/CalloutPlacement.swift` |
@@ -171,6 +173,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `window-file-test` | `WindowManagement/Model/WindowManagementFileFormat.swift` — command shortcuts, custom sizes, layouts and rooms as settings.json spells them, hand edits and bad records |
 | `launcher-settings-file-test` | Launcher settings application — invalid records, partial edits, deferred bundles, shortcut moves and records outside search scopes; isolated preferences and in-memory scan/Carbon effects |
 | `backup-archive-test` | all of `Backup/Model/`, plus `Backup/Service/BackupStaging.swift` |
+| `backup-composer-test` | `Backup/Service/BackupComposer.swift` over the real clipboard store and `NotesRepository.swift`, with stub settings |
 | `updates-test` | `Updates/Model/` — version precedence, channel filtering, install route, readiness |
 | `support-test` | `Support/Model/` — when the support reminder comes due, and a clock moved backwards |
 | `mcp-test` | `MCP/Model/` and `MCPSettingsStore` — JSON-RPC framing, handles, tool names, output flattening, trust, `@server` addressing, the shape a vendor CLI is handed, and which servers Tinycast leaves to that CLI |
@@ -453,6 +456,9 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - ⌃X deletes the selected entry and ⌃⇧X clears the history, from the list and from an open ⌘K menu
 - ⌃⇧X asks first, through Tinycast's own dialog; Cancel and Esc both leave every entry in place
 - ↵ pastes into the previous app; ⌥↵ pastes without closing the palette
+- Focus a note over a browser text field. Check Paste, Paste as Plain Text, ⌥↵ and Paste
+  Sequentially insert only in the note, a photo included. Leave the note open, focus the browser
+  field and check that Paste inserts only there. Summoned from the AI chat field, Paste lands there.
 - ⌃⌘↵ pastes as plain text: a text entry as typed, a file entry as its path rather than the file
 - Default action ▸ Paste as Plain Text: ↵ pastes plain, ⌃⌘↵ pastes, ⌘↵ still copies; an image
   entry's ↵ still pastes the image and its ⌘K menu has no plain row
@@ -466,6 +472,9 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - Copying something else while "Reading text…" shows leaves that copy on the pasteboard, and the
   pill says **Clipboard changed, text not copied**
 - A tall phone screenshot and a full-width Retina screenshot copy each line once, whole, in order
+- ⌘Y and ⌘K → Quick Look open a captured image, titled **Image**, and a copied PDF; a text entry, a ZIP
+  and a folder have no row and ⌘Y does nothing; Escape and ⌘Y close it onto the same row
+- With Quick Look open, deleting the entry from its right-click menu closes the panel
 - A copy from an excluded app (Settings ▸ Clipboard ▸ Disabled Applications) is **not** recorded
 - Password-manager copies are still not recorded
 - Off (Settings ▸ Clipboard ▸ Enable Clipboard History): nothing new is recorded, the launcher rows
@@ -475,6 +484,8 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
   the field in front; a fourth says **Nothing left to paste**; a new copy or a minute's pause
   starts over from the newest; the history's order is unchanged afterwards; holding the shortcut
   or double-pressing it fast never pastes one entry twice
+- Block a sequential paste after staging its entry. The next press retries the same entry.
+  A copy made during the delay must survive and must never be pasted by the pending action.
 - A text, link, image and file row each drag into another app; a click still selects, a double
   click still pastes, and a right click still opens ⌘K
 
@@ -536,11 +547,17 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 
 - With File Search **off**: Search Files is absent, its shortcut no-ops, and no index folder exists
 - Without Full Disk Access the pane shows **Required** with the hint, the palette says so, and ↵ and the
-  button both open Privacy & Security › Full Disk Access; granting it starts a build with no relaunch
+  button both open Privacy & Security, on Full Disk Access itself before macOS 27.3; granting it starts
+  a build with no relaunch
 - The first build shows a rising item count in Settings and the palette, then a final count and date;
   Activity Monitor shows the helper's memory, and Tinycast's own footprint is back at its baseline after
 - Enabling in Settings exposes Search Files immediately; it persists across relaunch and backup import
 - Disabling during a query cancels it, returns the open screen to the launcher and deletes the index
+- ⌘Y and ⌘K → Quick Look open an image, PDF, text file and movie, and the movie plays; a `.yml`, `.zip`
+  or folder has no row and ⌘Y does nothing
+- Escape, Space and ⌘Y close Quick Look onto the same row; the arrows move and typing searches again
+- With Quick Look open, clicking another app closes it and the palette; it also opens over a
+  full-screen app
 - File Search and Quicklinks remain independently visible in all four enabled/disabled combinations
 - An empty query lists recent files under home; a filename query returns only entries beneath the scopes
 - Files under home rank above system, hidden and bundle files with the same name
@@ -683,6 +700,8 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - A bare amount (`1 usd`) answers in the Mac's region currency, and follows a change to
   System Settings ▸ General ▸ Language & Region without a relaunch — and nothing prompts for location
 - A crypto query (`1 btc`, `0.5 sol to eur`) answers, and `1 usd to btc` stays in plain notation
+- `1000 usd in eur/12` converts and then divides; copying preserves the euro amount and code.
+  `100km/h in m/s / 2` retains the compound target, and `1000 usd in eur / 0` stays silent
 
 ### Calendar and meetings
 

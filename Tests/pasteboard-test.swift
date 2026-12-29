@@ -10,19 +10,24 @@ struct PasteboardTests {
     static var passes = 0
     static let cap = ClipboardManager.maxCapturedFiles
 
-    static func main() {
+    static func main() async {
         finderCopyReadsAsAFileNotItsName()
         everyFileFlavourIsRead()
         multipleFilesReadNewestLast()
         linksAndTextAreNotFiles()
         volatileAndMissingFilesFallThrough()
+        aContainerCopyBesidePixelsFallsThrough()
         theBatchIsCapped()
         rejectedFilesDoNotCountTowardTheCap()
         theBoundedReaderStopsAtItsLimit()
         aModernFileURLSuppressesTheLegacyFallback()
+        richTextWithoutPlainTextReadsAsText()
         fileEntriesWriteBackAsFiles()
         aVanishedFileWritesNothing()
         imageEntriesWriteBackWithTheirFile()
+        anEditorBehindThePaletteTakesThePasteItself()
+        await aDirectPasteReportsWhetherItWasSent()
+        await aNewerCopyOrNoTargetCancelsThePaste()
 
         print("\(passes)/\(passes + failures) passed")
         if failures > 0 { exit(1) }
@@ -132,6 +137,67 @@ struct PasteboardTests {
         let gone = board()
         gone.writeObjects([URL(fileURLWithPath: "/nowhere/\(UUID().uuidString).txt") as NSURL])
         expect(ClipboardManager.fileURLs(on: gone) == nil, "and neither is one that is not there")
+    }
+
+    static func aContainerCopyBesidePixelsFallsThrough() {
+        withScratch { dir in
+            let containers = dir.appendingPathComponent("Containers", isDirectory: true)
+            let staged = containers.appendingPathComponent("com.example.chat/temp/photo.jpg")
+            let elsewhere = dir.appendingPathComponent("photo.jpg")
+            do {
+                try FileManager.default.createDirectory(
+                    at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("jpg".utf8).write(to: staged)
+                try Data("jpg".utf8).write(to: elsewhere)
+            } catch {
+                fail("cannot create container fixtures: \(error)")
+                return
+            }
+            var root = containers.resolvingSymlinksInPath().path
+            if root.hasPrefix("/private/") { root.removeFirst("/private".count) }
+
+            @MainActor func capture(_ file: URL, pixels: Bool, from bundleID: String?) -> [String]? {
+                let item = NSPasteboardItem()
+                item.setData(file.dataRepresentation, forType: .fileURL)
+                if pixels { item.setData(Data("tiff".utf8), forType: .tiff) }
+                let pb = board()
+                defer { pb.releaseGlobally() }
+                pb.writeObjects([item])
+                let roots = ClipboardManager.volatileRoots(
+                    on: pb, copiedFrom: bundleID, containers: root + "/", roots: [])
+                return ClipboardManager.fileURLs(on: pb, volatileRoots: roots)
+            }
+
+            expect(
+                capture(staged, pixels: true, from: "com.example.chat") == nil,
+                "a file staged in the copying app's container falls through to its pixels")
+            expect(
+                capture(staged, pixels: false, from: "com.example.chat") == [staged.path],
+                "without pixels beside it, the container file stays a file")
+            expect(
+                capture(staged, pixels: true, from: "com.apple.finder") == [staged.path],
+                "copied by another app, the container file stays a file")
+            expect(
+                capture(staged, pixels: true, from: nil) == [staged.path],
+                "and so does one with no known source")
+            expect(
+                capture(elsewhere, pixels: true, from: "com.example.chat") == [elsewhere.path],
+                "a file outside the copying app's container stays a file beside pixels")
+        }
+
+        let pixels = board()
+        defer { pixels.releaseGlobally() }
+        pixels.declareTypes([.png], owner: nil)
+        pixels.setData(Data("png".utf8), forType: .png)
+        expect(
+            ClipboardManager.volatileRoots(on: pixels, copiedFrom: "com.example.chat")
+                == ClipboardManager.volatileRoots
+                + [NSHomeDirectory() + "/Library/Containers/com.example.chat/"],
+            "the shipped roots gain only the copying app's own container")
+        expect(
+            ClipboardManager.volatileRoots(on: board(), copiedFrom: "com.example.chat")
+                == ClipboardManager.volatileRoots,
+            "and nothing without pixels")
     }
 
     static func theBatchIsCapped() {
@@ -273,6 +339,30 @@ struct PasteboardTests {
         return pb
     }
 
+    static func richTextWithoutPlainTextReadsAsText() {
+        let html = board()
+        html.declareTypes([.html], owner: nil)
+        html.setString("<style>p{}</style><p>brew update</p><div>ls &amp;&amp; pwd</div>", forType: .html)
+        expect(
+            ClipboardManager.plainText(fromRichTextOn: html) == "brew update\nls && pwd\n",
+            "HTML reads as its text, without its style")
+
+        let source = NSAttributedString(string: "from rtf")
+        let rtf = board()
+        rtf.declareTypes([.rtf], owner: nil)
+        rtf.setData(
+            source.rtf(from: NSRange(location: 0, length: source.length), documentAttributes: [:]),
+            forType: .rtf)
+        expect(ClipboardManager.plainText(fromRichTextOn: rtf) == "from rtf", "RTF reads as its text")
+
+        let huge = board()
+        huge.declareTypes([.html], owner: nil)
+        huge.setString(String(repeating: "<p>x</p>", count: 40_000), forType: .html)
+        expect(ClipboardManager.plainText(fromRichTextOn: huge) == nil, "oversized HTML is skipped")
+
+        expect(ClipboardManager.plainText(fromRichTextOn: board()) == nil, "an empty board is nil")
+    }
+
     // MARK: - Writing
 
     /// The round trip: what Finder handed us goes back out as a file, plus the path as text.
@@ -330,7 +420,93 @@ struct PasteboardTests {
         }
     }
 
+    // MARK: - Delivery
+
+    /// The app behind a floating note is the frontmost one, so a keystroke would land there.
+    static func anEditorBehindThePaletteTakesThePasteItself() {
+        let window = PasteWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: .borderless,
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let editor = PasteEditor()
+        window.contentView = editor
+        window.makeFirstResponder(editor)
+        let target = InjectionTarget.behindPalette(ownWindow: window, app: .current)
+        var results: [Bool] = []
+        func paste(_ delivery: Paster.Delivery) {
+            Paster.pasteContents(
+                into: target, delivery: delivery, on: board(),
+                post: { _ in
+                    fail("a paste for our editor never reaches another process")
+                    return false
+                },
+                completion: { delivered, _ in results.append(delivered) })
+        }
+
+        paste(.activate())
+        paste(.inPlace)
+        expect(editor.pastes == 2, "the note that held the caret receives the paste")
+        window.makeFirstResponder(nil)
+        paste(.activate())
+        expect(editor.pastes == 2, "an editor that lost the caret receives nothing")
+        expect(results == [true, true, false], "and each outcome is reported")
+    }
+
+    static func aDirectPasteReportsWhetherItWasSent() async {
+        for permitted in [true, false] {
+            let pb = board()
+            Paster.copyPlainText("staged", to: pb)
+            var receivers: [pid_t] = []
+            let posted = await delivered(into: .external(.current), on: pb) { pid in
+                receivers.append(pid)
+                return permitted
+            }
+            expect(receivers == [getpid()], "the keystroke goes to the recorded app alone")
+            expect(posted == permitted, "a refused keystroke is reported as unsent")
+            expect(pb.string(forType: .string) == "staged", "and the item stays on the pasteboard")
+        }
+    }
+
+    static func aNewerCopyOrNoTargetCancelsThePaste() async {
+        let pb = board()
+        Paster.copyPlainText("staged", to: pb)
+        let refuse: @MainActor (pid_t) -> Bool = { _ in
+            fail("a cancelled paste sends no keystroke")
+            return true
+        }
+        let untargeted = await delivered(into: nil, on: pb, post: refuse)
+        expect(!untargeted, "a paste with nowhere to go is reported as unsent")
+        let stale = await delivered(
+            into: .external(.current), on: pb, post: refuse,
+            meanwhile: { Paster.copyPlainText("newer", to: pb) })
+        expect(!stale, "a copy made during the delay cancels the paste")
+        expect(pb.string(forType: .string) == "newer", "and survives it")
+    }
+
+    static func delivered(
+        into target: InjectionTarget?, on pb: NSPasteboard,
+        post: @escaping @MainActor (pid_t) -> Bool, meanwhile: () -> Void = {}
+    ) async -> Bool {
+        await withCheckedContinuation { continuation in
+            Paster.pasteContents(
+                into: target, delivery: .inPlace, on: pb, post: post,
+                completion: { delivered, _ in continuation.resume(returning: delivered) })
+            meanwhile()
+        }
+    }
+
     // MARK: - Harness
+
+    private final class PasteWindow: NSWindow {
+        override var isVisible: Bool { true }
+    }
+
+    private final class PasteEditor: NSTextView, InjectableTextView {
+        var pastes = 0
+
+        override func paste(_ sender: Any?) { pastes += 1 }
+    }
 
     static func board() -> NSPasteboard { NSPasteboard.withUniqueName() }
 

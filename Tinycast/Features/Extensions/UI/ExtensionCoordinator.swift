@@ -240,8 +240,7 @@ final class ExtensionCoordinator {
 
     // MARK: - Host callbacks, routed here so the manager never touches a window itself
 
-    /// The same recorded target the clipboard and emoji paste paths use.
-    var pasteTarget: NSRunningApplication? { paletteCoordinator.targetApp }
+    var targetApp: NSRunningApplication? { paletteCoordinator.targetApp }
 
     /// `getApplications()` reports what the launcher itself indexes, so the two never disagree.
     var applicationURLs: [URL] { SearchScopes.appBundles(in: settings.searchScopes) }
@@ -251,6 +250,8 @@ final class ExtensionCoordinator {
 
     /// True while an OAuth authorization flow is actively awaiting callback.
     var isAuthorizing: Bool { extensions.isAuthorizing }
+
+    func dismissForPaste() -> InjectionTarget? { paletteCoordinator.dismissForPaste() }
 
     func closeMainWindow() {
         paletteCoordinator.hidePalette(restoreFocus: false)

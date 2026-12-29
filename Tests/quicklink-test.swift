@@ -25,6 +25,7 @@ struct QuicklinkTests {
         persistence()
         readsADatabaseWrittenElsewhere()
         corruptDatabaseIsPreserved()
+        anUnreadableRowIsNotADeletion()
         replaceIsAllOrNothing()
         archiveRoundTrip()
         archiveMerge()
@@ -403,6 +404,38 @@ struct QuicklinkTests {
         expect(
             throwsError(store, link("Anything")) == .storageUnavailable,
             "a mutation refuses rather than pretending to save")
+    }
+
+    /// Pruning, export and edits all trust the list, so a partial read must never pass for one.
+    static func anUnreadableRowIsNotADeletion() {
+        let dir = scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("quicklinks.sqlite3")
+        let store = QuicklinkStore(directory: dir)
+        guard let kept = try? store.add(link("Kept")) else {
+            return expect(false, "the seed quicklink is stored")
+        }
+
+        sqlite(dbURL, "ALTER TABLE quicklinks RENAME TO offline")
+        store.load()
+        expect(!store.isAvailable, "a failed query leaves the library unavailable")
+        expect(store.quicklinks == [kept], "and keeps the last list it could read")
+        sqlite(dbURL, "UPDATE offline SET link = 'https://example.com/new'")
+        sqlite(dbURL, "ALTER TABLE offline RENAME TO quicklinks")
+        try? store.togglePinned(id: kept.id)
+        try? store.remove(id: kept.id)
+        expect(store.quicklinks == [kept], "no edit lands on a list that may be stale")
+
+        store.load()
+        expect(store.isAvailable, "a readable library is available again")
+        expect(
+            store.quicklinks.map(\.link) == ["https://example.com/new"],
+            "and shows what the database holds")
+
+        sqlite(dbURL, "UPDATE quicklinks SET id = 'invalid'")
+        let reopened = QuicklinkStore(directory: dir)
+        reopened.load()
+        expect(!reopened.isAvailable, "a row that can't be read is not an empty library")
     }
 
     static func replaceIsAllOrNothing() {

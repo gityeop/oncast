@@ -78,16 +78,14 @@ struct BackupArchiveTest {
             (try? Data(
                 contentsOf: reopened.clipboardImagesDirectory.appendingPathComponent("a.png")))
                 == png)
-        let notes = reopened.documents(in: reopened.notesDirectory, extension: "md")
+        let notes = reopened.documents(in: reopened.notesDirectory)
         check("a note with separators and non-ASCII survives", notes.first?.contents == "héllo\nwörld")
         check(
             "a title's path separators never become directories",
             notes.first.map { !$0.name.contains("/") } ?? false)
         check(
             "a zero-byte file survives",
-            reopened.documents(
-                in: reopened.snippetsDirectory, extension: "md"
-            ).first?.contents == "")
+            reopened.documents(in: reopened.snippetsDirectory).first?.contents == "")
         let decoded = try? reopened.readManifest()
         check("the manifest round trips", decoded == manifest)
         check("an absent category reads as absent", decoded?.categories == [.clipboard, .notes])

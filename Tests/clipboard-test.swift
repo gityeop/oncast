@@ -1,5 +1,6 @@
 // Standalone test for the clipboard store, compiling the real source rather than a copy.
 import Foundation
+import SQLite3
 
 @main
 @MainActor
@@ -25,6 +26,8 @@ struct ClipboardTests {
         persistence()
         exportSeesPastTheMemoryWindow()
         importedImagesArriveOnce()
+        aRefusedImportReportsNothingAndLeavesNothing()
+        restoringOverAnOrphanedImageKeepsBoth()
         imageCopiesLeaveWithTheirBlob()
         orphanedCopiesAreSweptOnLoad()
         try await retiredImageCapturesStayRetired()
@@ -688,6 +691,74 @@ struct ClipboardTests {
             let images =
                 (try? FileManager.default.contentsOfDirectory(atPath: store.imagesDir.path)) ?? []
             expect(images == ["blob.png"], "and no second copy of the blob")
+        }
+    }
+
+    /// The count is what the reader is told was restored, so it may only name rows that landed.
+    static func aRefusedImportReportsNothingAndLeavesNothing() {
+        for refused in ["an insert", "the commit"] {
+            withStore { store, dir in
+                store.addText("kept", sourceBundleID: nil)
+                let blob = dir.appendingPathComponent("new.png")
+                try? Data("png".utf8).write(to: blob)
+                var handle: OpaquePointer?
+                defer { sqlite3_close_v2(handle) }
+                guard
+                    sqlite3_open_v2(store.dbURL.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
+                    let db = handle
+                else { return expect(false, "the history opens a second time") }
+                if refused == "an insert" {
+                    let sql = """
+                        CREATE TRIGGER refuse BEFORE INSERT ON items WHEN NEW.text = 'refused'
+                        BEGIN SELECT RAISE(ABORT, 'refused'); END
+                        """
+                    sqlite3_exec(db, sql, nil, nil, nil)
+                } else {
+                    sqlite3_commit_hook(db, { _ in 1 }, nil)
+                }
+
+                let inserted = ClipboardStore.importStoredItems(
+                    in: db, adoptingImagesInto: store.imagesDir,
+                    [
+                        ClipboardItem(imagePath: blob.path, sourceBundleID: nil),
+                        ClipboardItem(text: "refused", sourceBundleID: nil)
+                    ])
+                expect(inserted == nil, "\(refused) refused is a failed import, not a count")
+                store.load()
+                expect(store.items.map(\.text) == ["kept"], "\(refused) refused adds no row")
+                let images = try? FileManager.default.contentsOfDirectory(atPath: store.imagesDir.path)
+                expect(images == [], "\(refused) refused leaves no image behind")
+            }
+        }
+    }
+
+    /// A rebuilt database forgets its rows but not their images, which a restore then lands on.
+    static func restoringOverAnOrphanedImageKeepsBoth() {
+        for identical in [true, false] {
+            withStore { store, dir in
+                let backup = Data("backup".utf8)
+                let orphan = store.imagesDir.appendingPathComponent("clip.png")
+                let original = identical ? backup : Data("different".utf8)
+                try? original.write(to: orphan)
+                let staged = dir.appendingPathComponent("clip.png")
+                let entries = [
+                    ClipboardItem(text: "text", sourceBundleID: nil),
+                    ClipboardItem(imagePath: staged.path, sourceBundleID: nil)
+                ]
+                for pass in 1...2 {
+                    try? backup.write(to: staged)
+                    let inserted = ClipboardStore.importStoredItems(
+                        inDatabaseAt: store.dbURL, adoptingImagesInto: store.imagesDir, entries)
+                    expect(inserted == (pass == 1 ? 2 : 0), "pass \(pass) over an orphan counts its rows")
+                }
+                store.load()
+                let path = store.items.first { $0.kind == .image }?.imagePath
+                expect(
+                    path.flatMap { FileManager.default.contents(atPath: $0) } == backup,
+                    "the restored row shows the backup's image")
+                expect((path == orphan.path) == identical, "and shares a file only with its equal")
+                expect((try? Data(contentsOf: orphan)) == original, "the orphan is not overwritten")
+            }
         }
     }
 

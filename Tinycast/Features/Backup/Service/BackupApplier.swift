@@ -12,7 +12,14 @@ enum BackupApplier {
         var learning = 0
         /// Reported rather than thrown: a failure here must not abort the categories after it.
         var problems: [String] = []
+
+        mutating func recordClipboardImport(_ inserted: Int?) {
+            guard let inserted else { return problems.append(clipboardImportFailedText) }
+            clipboard = inserted
+        }
     }
+
+    nonisolated static let clipboardImportFailedText = "Couldn't import Clipboard History."
 
     static func apply(
         _ categories: Set<BackupCategory>, from bundle: BackupBundle, to core: AppCore
@@ -24,7 +31,7 @@ enum BackupApplier {
             summary.settings = backup.apply(to: core)
         }
         if categories.contains(.clipboard) {
-            summary.clipboard = await importClipboard(bundle, into: core.clipboardStore)
+            summary.recordClipboardImport(await importClipboard(bundle, into: core.clipboardStore))
             if summary.clipboard > 0 { core.clipboardStore.load() }
         }
         if categories.contains(.snippets) {
@@ -50,7 +57,7 @@ enum BackupApplier {
     /// Off-main and streamed: a restored history runs to hundreds of thousands of clips.
     private nonisolated static func importClipboard(
         _ bundle: BackupBundle, into store: ClipboardStore
-    ) async -> Int {
+    ) async -> Int? {
         ClipboardStore.importStoredItems(
             inDatabaseAt: store.dbURL, adoptingImagesInto: store.imagesDir,
             bundle.clipboardItems().lazy.compactMap { staged($0, in: bundle) })
@@ -86,7 +93,7 @@ enum BackupApplier {
     }
 
     private static func applySnippets(_ bundle: BackupBundle, to core: AppCore) async throws -> Int {
-        let documents = bundle.documents(in: bundle.snippetsDirectory, extension: "md")
+        let documents = bundle.documents(in: bundle.snippetsDirectory)
         guard !documents.isEmpty else { return 0 }
         // Started first, so imported snippets reach the launcher at once rather than on relaunch.
         if core.settings.snippetsEnabled { await core.snippetsStore.start() }
@@ -103,7 +110,7 @@ enum BackupApplier {
     }
 
     private static func applyNotes(_ bundle: BackupBundle, to core: AppCore) async -> Int {
-        let documents = bundle.documents(in: bundle.notesDirectory, extension: "md")
+        let documents = bundle.documents(in: bundle.notesDirectory)
         guard !documents.isEmpty else { return 0 }
         return await core.notesStore.importNotes(
             documents.map {

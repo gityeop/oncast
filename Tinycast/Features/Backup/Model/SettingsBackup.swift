@@ -135,7 +135,7 @@ struct SettingsBackup: Codable {
 
 @MainActor
 extension SettingsBackup {
-    static func gather(from core: AppCore) -> SettingsBackup {
+    static func gather(from core: AppCore) throws -> SettingsBackup {
         let s = core.settings
         var backup = SettingsBackup()
         backup.settings = SettingsData(
@@ -252,6 +252,8 @@ extension SettingsBackup {
         backup.hotkeys = hotkeys
 
         backup.customCommands = core.customCommands.commands
+        // An empty array replaces the recipient's entire library.
+        guard core.quicklinks.isAvailable else { throw QuicklinkError.storageUnavailable }
         backup.quicklinks = core.quicklinks.quicklinks
         backup.windowLayouts = core.windowLayouts.layouts
         backup.windowRooms = core.rooms.rooms

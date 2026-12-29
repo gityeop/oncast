@@ -26,6 +26,9 @@ A backup carries five independently selectable categories, ticked on export and 
   asserts the produced file contains neither `/Users` nor `/Library` — the analogue of
   `settings-backup-test`'s `snippetsEnabled` check, and for the same reason: this file gets sent to
   people.
+- **A selected library must be readable.** Export fails if Quicklinks is unavailable, the clipboard
+  query fails or a chosen document folder cannot be listed. An unused default Notes or Snippets
+  folder counts as empty. An available, empty Quicklinks library still exports an empty replacement.
 - **The file carries a format version and a reader accepts only its own.** That is a guard, not a
   migration: the comparison is `==`, so an older and a newer file fail identically and by the same
   statement. Writing it any other way is the first line of a migration, and the project has none.
@@ -80,6 +83,10 @@ built in memory to encode and again to decode; a line per clip is one small enco
 because a newline inside a clip is escaped as `\n` by the encoder and can never appear raw —
 `backup-archive-test` asserts the line count equals the clip count for exactly that reason.
 
+**Markdown selection.** Export includes visible regular files with a case-insensitive `.md`
+extension at the top level of each folder. A linked Markdown file travels under the link's name
+with the target's contents. A directory ending in `.md` contributes nothing.
+
 **AppleArchive, LZFSE, and a deliberately narrow keyset.** `"TYP,PAT,DAT,MOD,MTM"` rather than
 `.defaultForArchive`: no `UID`/`GID`, which would restore another Mac's numeric owner, and no `IDX`,
 whose hardlink dedup would record a link to a blob outside the staged tree. `MTM` stays because the
@@ -127,8 +134,11 @@ Per category:
 - **Clipboard** streams through `ClipboardStore.importStoredItems`, off the main actor and on its own
   connection: a restored history runs past the memory window and must never sit in memory or freeze the
   UI. A row is deduped on its text, or on the path its image takes; the blob keeps the name the bundle
-  gave it, so importing one file twice lands on the same path and adds nothing. Only a file inside
-  `imagesDir` is one retention can ever reclaim, which is why the blob moves there before the row lands.
+  gave it, so importing one file twice lands on the same path and adds nothing. A database rebuild
+  can leave an image without a row. Restore reuses it if the bytes match, or picks a fresh filename
+  if they differ. Only a file inside `imagesDir` is one retention can ever reclaim.
+  The import reports only committed rows. If an insert or commit fails, the clipboard batch rolls
+  back, newly adopted images are removed and the summary reports the failure. Other categories continue.
 - **Snippets** merge through `importSnippets`, deduped on name and body so importing the same file
   twice doesn't leave a second copy of everything. Importing snippets does not enable snippets.
 - **Notes** land as new files through `NotesRepository.importNotes`, which suffixes a title that is

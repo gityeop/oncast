@@ -62,6 +62,12 @@ sensitive-type guards, which stay unconditional — a secret must never be recor
 arrives in. A bare screenshot carries no file URL and still falls through to the `.png`/`.tiff`
 branch untouched.
 
+**Rich text is the last resort.** A copy with no file URL, plain text or image, such as a web page's
+HTML-only Clipboard API write, is converted through `NSAttributedString`, RTF before HTML, and
+recorded as a plain text entry. It sits after the image branch because a browser's image copy
+carries an `<img>` fragment beside the pixels. The HTML importer runs WebKit on the main actor, so
+fragments over 256 KB are skipped to bound the stall.
+
 `ClipboardManager.fileURLs(on:volatileRoots:)` takes both the pasteboard and the roots as
 parameters, so `pasteboard-test` can drive an `NSPasteboard.withUniqueName()` and its own scratch
 tree: a harness that touched `NSPasteboard.general` would land in the reader's own running Tinycast
@@ -69,7 +75,11 @@ as a genuine copy. `PasteboardFiles` reads each item's own `public.file-url`, so
 returns nil rather than an empty array, so the text branch runs; caps a batch at
 `maxCapturedFiles`, so a Finder select-all cannot insert ten thousand rows on one tick; and
 **rejects a file under a volatile root** (`/tmp`, `/var/folders`, `~/Library/Caches`), because an
-app that stages a temp export beside better inline content must keep the inline content. Paths come
+app that stages a temp export beside better inline content must keep the inline content. When the
+pasteboard also carries `.png` or `.tiff`, `volatileRoots(on:copiedFrom:)` adds the copying app's own
+`~/Library/Containers/<bundle ID>/`: macOS keeps another app's container closed to Tinycast, so a
+file staged there previews as an icon and goes stale, while its pixels record as an image. A
+container file without pixels, or one copied by another app such as Finder, stays a file. Paths come
 back reversed so the *first* file copied ends up leading the history. Durability checks stop after
 32 accepted files, and decoding stops with them: the reader takes the cap and the durability test
 together rather than filtering a list it has already decoded whole. Rejected paths do not consume
@@ -375,7 +385,18 @@ visible change.
 
 Paste and Keep Window Open (⌥↵) does not promote any entry. The rows hold still under the
 selection, so ↓ then ⌥↵ pastes a run of entries in order. `Paster.write` therefore only writes the
-pasteboard; `paste` and `copy` promote after it, and `pasteInPlace` does not.
+pasteboard. Regular paste, plain-text paste and copy promote the entry.
+
+When the palette covers a note, `Paster.pasteContents` calls that editor's native Paste action
+directly, photos included. The editor must still be editable and first responder in its visible
+window. The app behind a floating note never receives that paste. A field in any other Oncast
+window takes ⌘V through its own responder chain.
+
+For an external app, Return activates the recorded app and posts ⌘V only if it has focus.
+Clipboard items, plain text, emoji and files use the same 80 ms delay. Extension files keep their
+350 ms delay. With no valid target the item stays on the clipboard for manual paste. A newer copy
+cancels a pending post. The in-place shortcut keeps the palette open and skips activation and the
+foreground check.
 
 The ten palette slots shared with launcher favorites address this visible Pinned block too. A slot
 uses the current query and type filter, so its first entry is the first visible pin; a missing slot is
@@ -435,6 +456,15 @@ blob, a file already gone at export time is counted missing, and a restore drops
 does not exist on this Mac — the same thing the Raycast import already does for an image path.
 Carrying file bytes would make a backup unbounded and defeat the point of referencing in place.
 
+## Quick Look
+
+⌘Y, or its ⌘K row, opens an image or a referenced file in the system's Quick Look panel.
+`ClipboardItem.offersQuickLook` is the one eligibility answer, from the path's extension through the same
+`QuickLookPolicy` as File Search. A text entry has no file, so it never offers it. The panel and its
+keyboard rules are [File Search's](file-search.md#quick-look). A captured image is titled **Image**,
+because its blob is named by UUID. A vanished file or image raises the HUD every action on that row uses,
+and deleting an entry closes the panel.
+
 ## Dragging out
 
 Every row is a drag source, so reaching another app costs one gesture instead of Reveal in Finder and
@@ -483,9 +513,15 @@ session begins.
 ## Paste Sequentially
 
 A command, so it is bound in Settings ▸ Clipboard like any other. Each press pastes the next older
-entry — text, image or file — into `PaletteCoordinator.targetApp` through `Paster.pasteInPlace`:
-⌘V goes to that app's pid, and nothing is activated or promoted. An image or file gone from disk
-writes nothing, so the same press moves on to the next entry.
+entry (text, image or file) into `PaletteCoordinator.pasteTarget` without activating another
+app or promoting the entry. An image or file gone from disk writes nothing, so the same press
+moves on to the next entry. The walk records the write before delivery because a note can accept
+or reject the paste synchronously.
+
+Before sending ⌘V, Oncast checks the pasteboard change count and the original running app.
+A newer copy cancels the pending post. If Oncast cannot send the key pair, the staged entry
+remains available for manual paste and the next press retries that entry. The retry only applies
+to the matching pasteboard write. Posting both events cannot confirm that the app inserted the item.
 
 **A press drains the poller before it writes**, through `prepareForTinycastPasteboardMutation`. A
 copy made inside the 0.5s poll interval would otherwise be overwritten unrecorded, and the walk
@@ -498,6 +534,6 @@ same; either starts the walk over from the newest entry. Past the oldest entry a
 any other Tinycast paste.
 
 **A press within `PasteSequence.settleInterval` (0.25s) of the last paste is dropped, not queued.**
-`pasteInPlace` writes the pasteboard at once and posts ⌘V 50ms later, and the target reads the
-pasteboard only when it handles that ⌘V. A press inside that gap would swap the pasteboard first:
-one entry pasted twice, another skipped. A queue would replay a held shortcut as a burst.
+For an external app, Oncast writes the pasteboard at once and posts ⌘V 50ms later. The app
+reads the pasteboard when it handles ⌘V. A second press inside that gap could paste one entry
+twice and skip another. A queue would replay a held shortcut as a burst.

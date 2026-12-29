@@ -50,7 +50,7 @@ private struct FileSearchAccessSection: View {
                     Button(granted ? "Open…" : "Open Privacy Settings…") {
                         Permissions.openFullDiskAccessSettings()
                     }
-                    .help("Opens Privacy & Security › Full Disk Access.")
+                    .help("Open Privacy & Security and select Full Disk Access.")
                 }
             } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {

@@ -498,6 +498,9 @@ struct QuickActionTests {
         expect(
             (try? Data(contentsOf: fileURL)) == corrupt,
             "and the file it could not read is left exactly as it was")
+        try? Data("[]".utf8).write(to: fileURL)
+        store.load()
+        expect(store.isAvailable, "a file that reads again brings the store back")
 
         // A save the reader was told landed has to be on disk, so a failed write is never reported
         // as a success. A directory in the file's place is the only write failure a test can force.

@@ -196,7 +196,7 @@ it. `FileSearchPreviewKind` picks what draws the file, and `FileSearchSurface` m
 | --- | --- | --- |
 | movies, audio | `FileSearchMediaPlayer` | it draws a movie's first frame but never plays one inside a non-activating panel |
 | PDF | `PDFSurface`, PDFKit in process | it draws a PDF in an out-of-process `NSRemoteView` that never scrolls inside the palette |
-| text QuickLook shows as an icon | `PlainTextSurface` | it renders only a declared `public.text` type as text |
+| text QuickLook shows as an icon | `PlainTextSurface` | it draws many declared text types (`.yml`, `.css`) and every undeclared one as an icon |
 | everything else | `QuickLookSurface` | — |
 
 The extension decides without touching the disk, except where it cannot: an undeclared extension
@@ -220,18 +220,16 @@ a folder, whose preview is its icon. Information rows are the compact variant; t
 in a detached task, never in `body`, and a folder shows no Size — its own record is a few bytes, which is
 never what the row means.
 
-**There is no Quick Look action.** The pane already previews the selection, and ↵ opens the file in
-its default app. A system `QLPreviewPanel` would take key, and the palette hides on `windowDidResignKey`.
-
 | Row | Chord | What it does |
 | --- | --- | --- |
 | Open File / Open Folder | ↵ | `NSWorkspace`'s asynchronous configuration API; hides the palette without restoring focus, and reports a failure through the dialog controller |
 | Show in Finder | ⌘↵ | reveals and dismisses |
+| Quick Look | ⌘Y | see [Quick Look](#quick-look); only on a file the system previews |
 | Share… | — | `NSSharingServicePicker`, anchored to the palette's trailing edge so the row it was opened from stays visible beside it. Escape or a click elsewhere dismisses it, and the palette is never hidden, so the flow returns to the same row. There is no chord: the destinations are the system's, and it is the only place a system popover is right |
 | Copy File | ⇧⌘C | the file itself on the pasteboard through `PasteboardFiles.write`, which declares `.fileURL` and the path as `.string` |
 | Copy Name | ⌥⌘C | through `Paster`, palette stays open |
 | Copy Path | ⌃⌘C | the standardized path, palette stays open |
-| Paste File to … | ⇧⌘V | `Paster.pasteFile` into the app the palette was summoned over, named by `PasteTarget` |
+| Paste File to … | ⇧⌘V | `Paster.pasteFile` into the recorded note or external app |
 | Move to Trash | ⌃X | `FileManager.trashItem` off the main actor, then the row leaves the session |
 
 None of the copies is marked with `ClipboardManager.internalType`, so a copied file enters clipboard
@@ -244,6 +242,31 @@ The first in-flight query says nothing — the rows it is about to replace would
 empty completed query says what the active filter admits ("No files found", "No images found"), and a
 blank screen with no recents says "Type to search files and folders". Without Full Disk Access the screen
 says so and ↵ opens the Privacy & Security pane; during the first build it shows the running item count.
+
+### Quick Look
+
+⌘Y opens the selected file in the system's `QLPreviewPanel`, driven by `PaletteQuickLookController`,
+which [Clipboard History](clipboard.md#quick-look) shares. `PaletteWindowController`, the palette's
+window delegate, owns it and answers Apple's `…PreviewPanelControl` methods. The panel is made
+non-activating, so it takes key as the palette does: `NSApp.activate()` is only a request, and when
+macOS refuses it the keys go to the app behind. It sits at `.dialog` level, above the palette.
+
+The palette stays up behind it. Escape, Space, ⌘Y and the close button close the panel, and ending
+control makes the palette key again. Hiding the palette, or opening another of its screens, closes the
+panel. When key leaves both windows, so `NSApp.keyWindow` is nil, both close; a share menu opened from
+the panel keeps it open. The panel shows one item, so the arrows move the selection again only once it
+has closed.
+
+**Only a file the system previews offers the row and answers the chord.** macOS has no public query for
+that, so `Platform/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the
+extension and without touching the disk:
+
+- Media must also be in `AVURLAsset.audiovisualContentTypes`, which leaves out `.mkv` and `.webm`.
+- `.ts` and `.mts` are refused, because they are as likely to be TypeScript as video.
+- XML matches exactly: an `.rss`, `.xib` or `.mobileconfig` conforms to it and draws as an icon.
+- Contact cards are left out, because their preview needs access to Contacts.
+- 3D models are an exact list, because a `.gltf` conforms to JSON and draws as an icon.
+- Folders, packages, undeclared extensions and types only another app's plug-in previews are left out.
 
 ### Dragging out
 

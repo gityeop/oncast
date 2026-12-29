@@ -135,14 +135,37 @@ struct BackupBundle: Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    func documents(in directory: URL, extension ext: String) -> [(name: String, contents: String)] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return names.sorted().compactMap { name in
-            guard Self.isSafeName(name), (name as NSString).pathExtension == ext,
-                let contents = try? String(
-                    contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
-            else { return nil }
-            return (name, contents)
+    static func markdownFiles(
+        in directory: URL, allowMissing: Bool = false
+    ) throws -> [(name: String, url: URL)] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .isHiddenKey]
+        let entries: [URL]
+        do {
+            entries = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+        } catch CocoaError.fileReadNoSuchFile where allowMissing {
+            return []
+        }
+        return try entries.compactMap { entry -> (String, URL)? in
+            guard entry.pathExtension.caseInsensitiveCompare("md") == .orderedSame else { return nil }
+            let values = try entry.resourceValues(forKeys: keys)
+            guard values.isHidden != true else { return nil }
+            if values.isSymbolicLink == true {
+                let target = entry.resolvingSymlinksInPath()
+                guard try target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
+                else { return nil }
+                // The target itself, so a linked note travels as a file: the reader refuses links.
+                return (entry.lastPathComponent, target)
+            }
+            guard values.isRegularFile == true else { return nil }
+            return (entry.lastPathComponent, entry)
+        }
+    }
+
+    func documents(in directory: URL) -> [(name: String, contents: String)] {
+        let files = (try? Self.markdownFiles(in: directory)) ?? []
+        return files.sorted { $0.name < $1.name }.compactMap { file in
+            (try? String(contentsOf: file.url, encoding: .utf8)).map { (file.name, $0) }
         }
     }
 
