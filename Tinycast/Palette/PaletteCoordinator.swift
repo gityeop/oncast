@@ -52,6 +52,21 @@ final class PaletteCoordinator {
             ? windowController.previousApp : NSWorkspace.shared.frontmostApplication
     }
 
+    var pasteTarget: InjectionTarget? {
+        if isVisible { return windowController.previousTarget }
+        return InjectionTarget.current() ?? targetApp.map(InjectionTarget.external)
+    }
+
+    func dismissForPaste() -> InjectionTarget? {
+        guard isVisible else { return pasteTarget }
+        var target = windowController.previousTarget
+        // A field in one of our own windows takes ⌘V through its responder chain, as when typed.
+        if target == nil, previousOwnWindow?.isVisible == true { target = .external(.current) }
+        let isOwn = target?.ownEditor != nil || target?.externalApp == .current
+        hidePalette(restoreFocus: isOwn)
+        return target
+    }
+
     /// The own window the palette covered, for anything acting on it after the palette hides.
     var previousOwnWindow: NSWindow? { windowController.previousOwnWindow }
 

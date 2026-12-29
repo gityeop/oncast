@@ -9,6 +9,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private(set) var previousApp: NSRunningApplication?
     /// Our key window at summon time, so hiding hands focus back to Settings, not a stale app.
     private(set) weak var previousOwnWindow: NSWindow?
+    /// What the palette covered when it was summoned, for anything pasted or expanded into it.
+    private(set) var previousTarget: InjectionTarget?
     private var popToRootTimer: Timer?
     // Reopen beat the timeout, so select the preserved query.
     private var queryWasPreserved = false
@@ -59,25 +61,19 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// The palette's own view, for AppKit UI that must be anchored to it rather than drawn.
     var anchorView: NSView? { panel?.isVisible == true ? panel?.contentView : nil }
 
-    /// What the palette covered when it was summoned, for anything it expands into on dismissal.
-    var previousTarget: InjectionTarget? {
-        InjectionTarget.behindPalette(ownWindow: previousOwnWindow, app: previousApp)
-    }
-
     func show() {
         Signposts.interval("PaletteWindowController.show") {
             isPoppedToRoot = false
             core.palette.focusToken = UUID()
-            // Summoned over one of our own windows: there is no external paste or focus target.
-            let frontmost = NSWorkspace.shared.frontmostApplication
-            let ownPID = NSRunningApplication.current.processIdentifier
-            previousApp = frontmost?.processIdentifier == ownPID ? nil : frontmost
-            // Recorded even when another app is frontmost: our panels take key without activating.
             let key = NSApp.keyWindow
-            // A mode switch re-shows the palette while it holds key; keep what it recorded then.
-            if key !== panel { previousOwnWindow = key }
-            // Once per summon, and from `previousApp`, so the label names the paste target.
-            core.palette.pasteTarget = PasteTarget(app: previousApp)
+            // A mode switch must keep the editor or app that held the caret at summon time.
+            if !isVisible || key !== panel {
+                let frontmost = NSWorkspace.shared.frontmostApplication
+                previousApp = frontmost == .current ? nil : frontmost
+                previousOwnWindow = key
+                previousTarget = InjectionTarget.behindPalette(ownWindow: key, app: previousApp)
+                core.palette.pasteTarget = PasteTarget(app: previousTarget?.externalApp)
+            }
             let panel = ensurePanel()
             // Undo a sink a modal left behind, unless one is still up.
             if NSApp.modalWindow == nil { panel.level = .palette }
@@ -157,6 +153,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     }
 
     func hide(restoreFocus: Bool) {
+        previousTarget = nil
         NotesPanel.refusesInheritedKey = previousOwnWindow?.isVisible != true
         panel?.orderOut(nil)
         NotesPanel.refusesInheritedKey = false
@@ -225,17 +222,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         popToRootTimer = nil
         queryWasPreserved = true
         return true
-    }
-
-    /// Paste into the previous app while the palette stays frontmost.
-    @discardableResult
-    func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool {
-        Paster.pasteInPlace(item, store: store, into: previousApp)
-    }
-
-    /// String flavor of the above, for emoji/symbol pastes.
-    func pasteStringKeepingWindowOpen(_ text: String) {
-        Paster.pasteStringInPlace(text, into: previousApp)
     }
 
     // MARK: - NSWindowDelegate

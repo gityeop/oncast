@@ -455,6 +455,9 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - ⌃X deletes the selected entry and ⌃⇧X clears the history, from the list and from an open ⌘K menu
 - ⌃⇧X asks first, through Tinycast's own dialog; Cancel and Esc both leave every entry in place
 - ↵ pastes into the previous app; ⌥↵ pastes without closing the palette
+- Focus a note over a browser text field. Check Paste, Paste as Plain Text, ⌥↵ and Paste
+  Sequentially insert only in the note, a photo included. Leave the note open, focus the browser
+  field and check that Paste inserts only there. Summoned from the AI chat field, Paste lands there.
 - ⌃⌘↵ pastes as plain text: a text entry as typed, a file entry as its path rather than the file
 - Default action ▸ Paste as Plain Text: ↵ pastes plain, ⌃⌘↵ pastes, ⌘↵ still copies; an image
   entry's ↵ still pastes the image and its ⌘K menu has no plain row
@@ -477,6 +480,8 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
   the field in front; a fourth says **Nothing left to paste**; a new copy or a minute's pause
   starts over from the newest; the history's order is unchanged afterwards; holding the shortcut
   or double-pressing it fast never pastes one entry twice
+- Block a sequential paste after staging its entry. The next press retries the same entry.
+  A copy made during the delay must survive and must never be pasted by the pending action.
 - A text, link, image and file row each drag into another app; a click still selects, a double
   click still pastes, and a right click still opens ⌘K
 

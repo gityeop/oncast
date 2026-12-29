@@ -25,6 +25,8 @@ struct PasteSequenceTests {
         clearedHistoryEndsTheWalk()
         ownPasteKeepsTheWalkGoing()
         newCopyEndsTheWalk()
+        aBlockedPasteIsRetriedOnce()
+        aLateFailureCannotRewindANewerPaste()
         pauseUnderTheTimeoutKeepsTheWalkGoing()
         pauseOfTheFullTimeoutEndsTheWalk()
         eachPasteRestartsTheTimeout()
@@ -96,6 +98,31 @@ struct PasteSequenceTests {
         var sequence = freshSequence()
         sequence.recordPaste(changeCount: 4, at: start)
         expect(!sequence.continues(changeCount: 5, at: start), "a copy since the last paste ends the walk")
+    }
+
+    static func aBlockedPasteIsRetriedOnce() {
+        var sequence = freshSequence()
+        _ = sequence.next(in: history)
+        sequence.recordPaste(changeCount: 2, at: start)
+        let live = [newest, middle, oldest]
+        _ = sequence.next(in: live)
+        sequence.recordPaste(changeCount: 3, at: start)
+        sequence.retryLastPaste(changeCount: 3)
+
+        expect(sequence.isSettling(at: start), "a blocked paste still holds back a held shortcut")
+        expect(
+            pasted(&sequence, from: live) == ids([middle, oldest]),
+            "the next press retries the blocked entry, then moves on")
+    }
+
+    static func aLateFailureCannotRewindANewerPaste() {
+        var sequence = freshSequence()
+        _ = sequence.next(in: [newest, middle])
+        sequence.recordPaste(changeCount: 2, at: start)
+        _ = sequence.next(in: [newest, middle])
+        sequence.recordPaste(changeCount: 3, at: start)
+        sequence.retryLastPaste(changeCount: 2)
+        expect(sequence.next(in: [newest, middle]) == nil, "an old failure leaves the walk where it is")
     }
 
     static func pauseUnderTheTimeoutKeepsTheWalkGoing() {

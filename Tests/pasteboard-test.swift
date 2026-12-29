@@ -10,7 +10,7 @@ struct PasteboardTests {
     static var passes = 0
     static let cap = ClipboardManager.maxCapturedFiles
 
-    static func main() {
+    static func main() async {
         finderCopyReadsAsAFileNotItsName()
         everyFileFlavourIsRead()
         multipleFilesReadNewestLast()
@@ -25,6 +25,9 @@ struct PasteboardTests {
         fileEntriesWriteBackAsFiles()
         aVanishedFileWritesNothing()
         imageEntriesWriteBackWithTheirFile()
+        anEditorBehindThePaletteTakesThePasteItself()
+        await aDirectPasteReportsWhetherItWasSent()
+        await aNewerCopyOrNoTargetCancelsThePaste()
 
         print("\(passes)/\(passes + failures) passed")
         if failures > 0 { exit(1) }
@@ -417,7 +420,93 @@ struct PasteboardTests {
         }
     }
 
+    // MARK: - Delivery
+
+    /// The app behind a floating note is the frontmost one, so a keystroke would land there.
+    static func anEditorBehindThePaletteTakesThePasteItself() {
+        let window = PasteWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: .borderless,
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let editor = PasteEditor()
+        window.contentView = editor
+        window.makeFirstResponder(editor)
+        let target = InjectionTarget.behindPalette(ownWindow: window, app: .current)
+        var results: [Bool] = []
+        func paste(_ delivery: Paster.Delivery) {
+            Paster.pasteContents(
+                into: target, delivery: delivery, on: board(),
+                post: { _ in
+                    fail("a paste for our editor never reaches another process")
+                    return false
+                },
+                completion: { delivered, _ in results.append(delivered) })
+        }
+
+        paste(.activate())
+        paste(.inPlace)
+        expect(editor.pastes == 2, "the note that held the caret receives the paste")
+        window.makeFirstResponder(nil)
+        paste(.activate())
+        expect(editor.pastes == 2, "an editor that lost the caret receives nothing")
+        expect(results == [true, true, false], "and each outcome is reported")
+    }
+
+    static func aDirectPasteReportsWhetherItWasSent() async {
+        for permitted in [true, false] {
+            let pb = board()
+            Paster.copyPlainText("staged", to: pb)
+            var receivers: [pid_t] = []
+            let posted = await delivered(into: .external(.current), on: pb) { pid in
+                receivers.append(pid)
+                return permitted
+            }
+            expect(receivers == [getpid()], "the keystroke goes to the recorded app alone")
+            expect(posted == permitted, "a refused keystroke is reported as unsent")
+            expect(pb.string(forType: .string) == "staged", "and the item stays on the pasteboard")
+        }
+    }
+
+    static func aNewerCopyOrNoTargetCancelsThePaste() async {
+        let pb = board()
+        Paster.copyPlainText("staged", to: pb)
+        let refuse: @MainActor (pid_t) -> Bool = { _ in
+            fail("a cancelled paste sends no keystroke")
+            return true
+        }
+        let untargeted = await delivered(into: nil, on: pb, post: refuse)
+        expect(!untargeted, "a paste with nowhere to go is reported as unsent")
+        let stale = await delivered(
+            into: .external(.current), on: pb, post: refuse,
+            meanwhile: { Paster.copyPlainText("newer", to: pb) })
+        expect(!stale, "a copy made during the delay cancels the paste")
+        expect(pb.string(forType: .string) == "newer", "and survives it")
+    }
+
+    static func delivered(
+        into target: InjectionTarget?, on pb: NSPasteboard,
+        post: @escaping @MainActor (pid_t) -> Bool, meanwhile: () -> Void = {}
+    ) async -> Bool {
+        await withCheckedContinuation { continuation in
+            Paster.pasteContents(
+                into: target, delivery: .inPlace, on: pb, post: post,
+                completion: { delivered, _ in continuation.resume(returning: delivered) })
+            meanwhile()
+        }
+    }
+
     // MARK: - Harness
+
+    private final class PasteWindow: NSWindow {
+        override var isVisible: Bool { true }
+    }
+
+    private final class PasteEditor: NSTextView, InjectableTextView {
+        var pastes = 0
+
+        override func paste(_ sender: Any?) { pastes += 1 }
+    }
 
     static func board() -> NSPasteboard { NSPasteboard.withUniqueName() }
 
