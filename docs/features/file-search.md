@@ -252,9 +252,10 @@ non-activating, so it takes key as the palette does: `NSApp.activate()` is only 
 macOS refuses it the keys go to the app behind. It sits at `.dialog` level, above the palette.
 
 The palette stays up behind it. Escape, Space, ⌘Y and the close button close the panel, and ending
-control makes the palette key again. Hiding the palette closes the panel. When key leaves both windows,
-so `NSApp.keyWindow` is nil, both close; a share menu opened from the panel keeps it open. The panel
-shows one item, so the arrows move the selection again only once it has closed.
+control makes the palette key again. Hiding the palette, or opening another of its screens, closes the
+panel. When key leaves both windows, so `NSApp.keyWindow` is nil, both close; a share menu opened from
+the panel keeps it open. The panel shows one item, so the arrows move the selection again only once it
+has closed.
 
 **Only a file the system previews offers the row and answers the chord.** macOS has no public query for
 that, so `Platform/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the

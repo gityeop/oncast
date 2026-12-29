@@ -80,6 +80,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 previousTarget = InjectionTarget.behindPalette(ownWindow: key, app: previousApp)
                 core.palette.pasteTarget = PasteTarget(app: previousTarget?.externalApp)
             }
+            // Another screen has no use for the last one's preview, which floats above it.
+            quickLook.close()
             let panel = ensurePanel()
             // Undo a sink a modal left behind, unless one is still up.
             if NSApp.modalWindow == nil { panel.level = .palette }
