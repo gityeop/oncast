@@ -9,16 +9,18 @@ struct FormInputTests {
     static func expect(_ condition: Bool, _ message: String) {
         if !condition {
             failures += 1
-            print("FAIL: \(message)")
+            print("FAIL (\(NSApp.effectiveAppearance.isDark ? "dark" : "light")): \(message)")
         }
     }
 
     static func main() {
-        _ = NSApplication.shared
-        testSingleLine()
-        testCapAlignment()
-        testTextArea()
-        testCodeFont()
+        for appearance in [NSAppearance.Name.darkAqua, .aqua] {
+            NSApplication.shared.appearance = NSAppearance(named: appearance)
+            testSingleLine()
+            testCapAlignment()
+            testTextArea()
+            testCodeFont()
+        }
         if failures > 0 { exit(1) }
         print("Form inputs passed")
     }
@@ -132,7 +134,7 @@ struct FormInputTests {
                 "editing preserves the cap-height alignment at scale \(scale)")
             let swiftUI = NSHostingView(
                 rootView: Text("H").font(metrics.typography.rowTitle)
-                    .foregroundStyle(.white).frame(width: 300, height: height))
+                    .foregroundStyle(Theme.Colors.textPrimary).frame(width: 300, height: height))
             let other = Self.window(content: swiftUI, height: height)
             expect(
                 abs(inkBounds(swiftUI).midY - restingInk.midY) <= 1,
@@ -145,11 +147,13 @@ struct FormInputTests {
     static func inkBounds(_ view: NSView) -> CGRect {
         let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: image)
+        let isDark = view.effectiveAppearance.isDark
         var result = CGRect.null
         for y in 0..<image.pixelsHigh {
             for x in 0..<image.pixelsWide {
                 if let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                    color.alphaComponent > 0.2, color.redComponent > 0.2
+                    color.alphaComponent > 0.2,
+                    isDark ? color.redComponent > 0.2 : color.redComponent < 0.8
                 {
                     result = result.union(CGRect(x: x, y: y, width: 1, height: 1))
                 }

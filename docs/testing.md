@@ -134,7 +134,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `palette-reopen-test` | `PaletteCoordinator`, `PaletteRetention`, `PaletteState`, `FileSearchSession`, `ExtensionCloseOptions` — every way of closing × screen × delay |
 | `palette-selection-test` | `Features/PaletteRowIndex.swift` |
 | `interface-size-test` | `DesignSystem/InterfaceMetrics.swift`, `Features/Settings/InterfaceSize.swift`, `Extensions/Model/ExtensionFormMetrics.swift` |
-| `form-input-test` | Native field/textarea sizing, editing alignment, placeholders, Tab, Unicode selection, undo and code fonts |
+| `form-input-test` | In Dark and Light: native field/textarea sizing, editing alignment, placeholders, Tab, Unicode selection, undo and code fonts |
 | `palette-placement-test` | `DesignSystem/Theme.swift`, `Palette/PalettePlacement.swift` |
 | `hotkey-test` | `HotKeys/Model/DoubleTapModifier.swift`, `DoubleTapDetector.swift`, `GlobeTapDetector.swift`, `HotKeyBinding.swift`, `HotKeySpelling.swift`, `HyperKey.swift`, `HotKeyAction.swift`, `Service/KeyShortcut.swift`, and the command→action mapping in `Launcher/Model/CommandID.swift` |
 | `hotkey-prune-test` | `HotKeys/Service/HotKeyManager.swift` with its registration engines, every action refused so no real chord is claimed |
