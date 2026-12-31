@@ -6,7 +6,7 @@ Open apps, find files, search your clipboard, and run Raycast extensions from on
 widgets above the results to see your calendar, weather, music, and more.
 
 **[Download for Mac](https://byyeop.com/oncast)** · [Website](https://byyeop.com) ·
-[Release notes](https://github.com/gityeop/tinycast/releases)
+[Release notes](https://github.com/gityeop/oncast/releases)
 
 Requires macOS 26 or later and a Mac with Apple silicon.
 
@@ -49,7 +49,7 @@ and to make release builds.
 
 ## Feedback
 
-[Report a problem or suggest an idea](https://github.com/gityeop/tinycast/issues) ·
+[Report a problem or suggest an idea](https://github.com/gityeop/oncast/issues) ·
 [Contribute](CONTRIBUTING.md) · [Support development](https://ko-fi.com/yeopmac)
 
 ## Credits and license
@@ -59,4 +59,4 @@ separately by Sang Yeop Lim. It is not affiliated with Raycast.
 
 Oncast is licensed under [AGPL-3.0](LICENSE). Original copyright and third-party notices are kept in
 [NOTICE.md](NOTICE.md). The source for each version is attached to its
-[release](https://github.com/gityeop/tinycast/releases). See the [source guide](SOURCE_CODE.md).
+[release](https://github.com/gityeop/oncast/releases). See the [source guide](SOURCE_CODE.md).

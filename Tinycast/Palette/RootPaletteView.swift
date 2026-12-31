@@ -227,7 +227,7 @@ struct RootPaletteView: View {
                     title: "Oncast Changes",
                     systemImage: "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
                 ) {
-                    if let url = URL(string: "https://github.com/gityeop/tinycast/releases") {
+                    if let url = URL(string: "https://github.com/gityeop/oncast/releases") {
                         openURL(url)
                     }
                 },
