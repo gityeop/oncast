@@ -189,7 +189,7 @@ language is one line there. Pass a directory to keep the downloads between runs:
 `gen-countries.js` joins IANA's `zone.tab` with CLDR's `en` territory names on the ISO 3166 code. Re-run
 it when IANA adds or moves a country's zone; see [calculator.md](features/calculator.md#time-zones).
 
-`gen-currencies.js` joins three sources on the ISO code: the **fiat rate feed**'s own quote list — the
+`gen-currencies.js` joins three sources on the ISO code: the **rate feed**'s own quote list — the
 same feed `CurrencyRateStore` fetches rates from, so the table and the rate source cannot drift apart
 — **Unicode CLDR**'s `en` currency data, which supplies display names, signs and the singular/plural
 noun, and **CLDR's supplemental currency data**, which says which codes are still spent anywhere. That
@@ -199,6 +199,6 @@ host's `Intl`, whose output shifts with the local ICU version and would make the
 
 Only unambiguous data is emitted. Anything two currencies claim — `dollars`, `pounds`, `krona` — is
 left out and decided by hand in `CalcCurrency.contested`. The crypto tickers aren't generated at all:
-they have no external source of truth, so `CalcCurrency.crypto` is hand-written, and that same list is
-the set of symbols the fetch asks for. Re-run the script when a currency is added or retired; nothing
-breaks in the meantime, since an unquoted code just reports "no exchange rate".
+they have no external source of truth, so `CalcCurrency.crypto` is hand-written. Re-run the script when
+a currency is added or retired; nothing breaks in the meantime, since an unquoted code just reports
+"no exchange rate".

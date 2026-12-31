@@ -1018,7 +1018,7 @@ struct CalcTests {
         expectError("1 soles to usd", "No exchange rate for PEN.")
         check(
             "crypto is absent from the generated fiat table", expected: "true",
-            got: "\(CurrencyData.all.allSatisfy { !CalcCurrency.cryptoCodes.contains($0.code) })")
+            got: "\(Set(CurrencyData.all.map(\.code)).isDisjoint(with: CalcCurrency.crypto.map(\.code)))")
 
         // A bare amount answers in the Mac's region currency, which is injected, never read
         expectDisplay("1 usd", "83.50 INR", region: "INR")
@@ -1046,27 +1046,39 @@ struct CalcTests {
         expectNil("btc", region: "INR")
 
         // The feed decoding, exercised the way the store hands it over
-        expectSnapshot(
-            "fiat only", fiat: fiatJSON, crypto: nil,
-            expected: "USD=1 EUR=0.9 BTC=nil complete=false")
-        expectSnapshot(
-            "both feeds", fiat: fiatJSON, crypto: cryptoJSON,
-            expected: "USD=1 EUR=0.9 BTC=5e-05 complete=true")
-        // A coin payload quoted against another base is ignored rather than folded in wrongly
-        expectSnapshot(
-            "mismatched base", fiat: fiatJSON,
-            crypto: Data(#"{"success":true,"target":"EUR","rates":{"BTC":20000}}"#.utf8),
-            expected: "USD=1 EUR=0.9 BTC=nil complete=false")
-        expectSnapshotThrows("no quotes", fiat: Data(#"{"success":true,"source":"USD","quotes":{}}"#.utf8))
-        // A cached snapshot that prices no coin predates them, whatever its `fetchedAt` claims
-        let coinless = CurrencyRates(base: "USD", rates: ["EUR": 0.9], fetchedAt: clock.now)
-        check(
-            "a coin-less snapshot is rejected on load", expected: "false",
-            got: "\(CurrencyFeed.pricesCoins(coinless))")
-        check("the fixture prices coins", expected: "true", got: "\(CurrencyFeed.pricesCoins(fx))")
-        expectSnapshotThrows(
-            "feed reported failure",
-            fiat: Data(#"{"success":false,"source":"USD","quotes":{"USDEUR":0.9}}"#.utf8))
+        if let live = expectSnapshot("feed", feedJSON) {
+            // The base's own row added back; the nonsense rate and the euro-based row dropped
+            check(
+                "feed codes", expected: "BTC EUR GBP JPY KRW USD XAU",
+                got: live.rates.keys.sorted().joined(separator: " "))
+            // Both directions of each major, so an inverted table cannot pass
+            for (query, expected) in [
+                ("1 eur to usd", "1.06 USD"), ("1 usd to eur", "0.94 EUR"),
+                ("1 usd to krw", "1,333.06 KRW"), ("1000 krw to usd", "0.75 USD"),
+                ("1 usd to jpy", "162.63 JPY"), ("1 gbp to usd", "1.27 USD"),
+                ("1 gbp to eur", "1.20 EUR"), ("100 jpy to krw", "819.69 KRW"),
+                ("1 btc to usd", "48,697.35 USD"), ("1 gold to usd", "2,631.58 USD")
+            ] { expectDisplay(query, expected, rates: live) }
+            expectError("1 doge to usd", "No exchange rate for DOGE.", rates: live)
+            // A snapshot the previous feed left on disk answers, coins and all, until it is replaced
+            if let saved = try? JSONDecoder().decode(CurrencyRates.self, from: savedJSON) {
+                expectDisplay("1 doge to usd", "0.05 USD", rates: saved)
+                expectDisplay("1 usd to krw", "1,330.95 KRW", rates: saved)
+            } else {
+                fail("saved snapshot", expected: "decodes", got: "threw")
+            }
+        }
+        for (name, body) in [
+            ("empty table", "[]"),
+            ("only its own base", #"[{"date":"2026-12-31","base":"USD","quote":"USD","rate":1}]"#),
+            ("another base throughout", #"[{"date":"2026-12-31","base":"EUR","quote":"USD","rate":1.06}]"#),
+            ("error body", #"{"status":422,"message":"invalid currency: ABC"}"#),
+            ("the previous feed's shape", #"{"success":true,"source":"USD","quotes":{"USDEUR":0.9}}"#),
+            ("truncated body", #"[{"date":"2026-12-31","base":"USD","quote":"EUR","ra"#),
+            ("not JSON", "<html></html>")
+        ] { expectSnapshotThrows(name, body) }
+        // Zimbabwe's currency is a gold too, and the metal keeps the word
+        expectError("1 gold to usd", "No exchange rate for XAU.")
 
         // Slashed rate spellings — the tokenizer keeps a known `unit/unit` whole
         expectDisplay("100 km/h to mph", "62.13711922 mph")
@@ -1970,11 +1982,20 @@ struct CalcTests {
         ],
         fetchedAt: Date(timeIntervalSince1970: 1_785_000_000))
 
-    /// A pair whose base isn't the source and a nonsense rate, both of which must be dropped.
-    static let fiatJSON = Data(
-        #"{"success":true,"source":"USD","quotes":{"USDEUR":0.9,"EURGBP":0.8,"USDBAD":-1}}"#.utf8)
-    /// Quoted the other way round — 1 BTC costs 20,000 USD, so the table stores 0.00005.
-    static let cryptoJSON = Data(#"{"success":true,"target":"USD","rates":{"BTC":20000}}"#.utf8)
+    /// Frankfurter's rows, plus one in another base and one nonsense rate that must be dropped.
+    static let feedJSON = """
+        [{"date":"2026-12-31","base":"USD","quote":"EUR","rate":0.94072},
+        {"date":"2026-12-31","base":"USD","quote":"GBP","rate":0.785},
+        {"date":"2026-12-31","base":"USD","quote":"JPY","rate":162.63},
+        {"date":"2026-12-31","base":"USD","quote":"KRW","rate":1333.06},
+        {"date":"2026-12-31","base":"USD","quote":"XAU","rate":0.00038},
+        {"date":"2026-12-30","base":"USD","quote":"BTC","rate":0.000020535},
+        {"date":"2026-12-31","base":"EUR","quote":"GBX","rate":83.4},
+        {"date":"2026-12-31","base":"USD","quote":"BAD","rate":-1}]
+        """
+    /// `currency-rates.json` as the store wrote it from the previous feed.
+    static let savedJSON = Data(
+        #"{"base":"USD","rates":{"USD":1,"KRW":1330.94992,"DOGE":20.777},"fetchedAt":820400000}"#.utf8)
 
     // MARK: - Helpers
 
@@ -2035,10 +2056,12 @@ struct CalcTests {
             got: result.targetBadge ?? "nil")
     }
 
-    static func expectDisplay(_ query: String, _ expected: String, region: String? = nil) {
+    static func expectDisplay(
+        _ query: String, _ expected: String, region: String? = nil, rates: CurrencyRates = fx
+    ) {
         guard
             case .value(let display, _)? = CalcEngine.evaluate(
-                query, now: clock.now, calendar: clock.calendar, rates: fx, region: region)?.payload
+                query, now: clock.now, calendar: clock.calendar, rates: rates, region: region)?.payload
         else {
             fail(label(query, region), expected: expected, got: "nil / error")
             return
@@ -2057,10 +2080,10 @@ struct CalcTests {
         check(label(query, region), expected: expected, got: copy)
     }
 
-    static func expectError(_ query: String, _ expected: String) {
+    static func expectError(_ query: String, _ expected: String, rates: CurrencyRates = fx) {
         guard
             case .error(let message)? = CalcEngine.evaluate(
-                query, now: clock.now, calendar: clock.calendar, rates: fx)?.payload
+                query, now: clock.now, calendar: clock.calendar, rates: rates)?.payload
         else {
             fail(query, expected: "error: \(expected)", got: "nil / value")
             return
@@ -2091,23 +2114,15 @@ struct CalcTests {
         check(label(query, region), expected: expected, got: result.expression)
     }
 
-    /// `CurrencyFeed` is handed the two payloads exactly as the store receives them.
-    static func expectSnapshot(_ name: String, fiat: Data, crypto: Data?, expected: String) {
-        guard let result = try? CurrencyFeed.snapshot(fiat: fiat, crypto: crypto, now: clock.now)
-        else {
-            fail(name, expected: expected, got: "threw")
-            return
-        }
-        let show = { (code: String) in result.rates.rates[code].map(CalcFormatter.copyText) ?? "nil" }
-        check(
-            name, expected: expected,
-            got: "USD=\(show("USD")) EUR=\(show("EUR")) BTC=\(show("BTC")) "
-                + "complete=\(result.complete)")
+    static func expectSnapshot(_ name: String, _ body: String) -> CurrencyRates? {
+        let snapshot = try? CurrencyFeed.snapshot(from: Data(body.utf8), now: clock.now)
+        check(name, expected: "decodes", got: snapshot == nil ? "threw" : "decodes")
+        return snapshot
     }
 
-    static func expectSnapshotThrows(_ name: String, fiat: Data) {
-        if let result = try? CurrencyFeed.snapshot(fiat: fiat, crypto: nil, now: clock.now) {
-            fail(name, expected: "throws", got: "\(result.rates.rates.count) rates")
+    static func expectSnapshotThrows(_ name: String, _ body: String) {
+        if let snapshot = try? CurrencyFeed.snapshot(from: Data(body.utf8), now: clock.now) {
+            fail(name, expected: "throws", got: "\(snapshot.rates.count) rates")
         } else {
             passes += 1
         }

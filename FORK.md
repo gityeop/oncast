@@ -65,8 +65,8 @@ Small upstream fixes that apply cleanly to Oncast are integrated, through upstre
 - Meetings stay in agenda order, meeting links stop at CRLF, Center Half cycles, the newest copy of
   an app in one folder wins, and several calculator conversions are fixed.
 
-Exchange rates still come from the existing provider rather than tinycast.dev, and the upstream
-Notes auto-height change is not included.
+Exchange rates come from [Frankfurter](https://frankfurter.dev) rather than tinycast.dev, and the
+upstream Notes auto-height change is not included.
 
 ## Upstream updates — December 29, 2026
 
