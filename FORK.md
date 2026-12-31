@@ -5,7 +5,7 @@ It uses a graphite app icon with a white glitch O and cyan/magenta edges.
 See [the branding reference](docs/oncast-branding.md) for the icon source and preserved app identity.
 
 Maintainer: Sang Yeop Lim · [Website](https://byyeop.com) ·
-[Feedback](https://github.com/gityeop/tinycast/issues) · [Ko-fi](https://ko-fi.com/yeopmac).
+[Feedback](https://github.com/gityeop/oncast/issues) · [Ko-fi](https://ko-fi.com/yeopmac).
 App UI uses these destinations; original copyright stays in LICENSE and bundled NOTICE.
 
 - Native `oncast://command/<slug>` links for fixed built-in commands.
@@ -159,7 +159,7 @@ The app is named **Oncast**, bundle identifier `com.gityeop.tinycast`. Renaming 
 that identifier and accepts existing `tinycast://` URLs, so settings and Leader Key
 shortcuts continue to work without migration. New copied links use `oncast://`. It keeps its own
 preferences and `~/Library/Application Support/com.gityeop.tinycast` data. It uses the stable update
-channel and reads releases only from `gityeop/tinycast`. Tags use `oncast-vMAJOR.MINOR.PATCH`;
+channel and reads releases only from `gityeop/oncast`. Tags use `oncast-vMAJOR.MINOR.PATCH`;
 `AppVersion` normalizes them to the version stored in the app. Updates are checked daily and through
 Check for Updates, and installed only after the user chooses Update Now. Downloaded apps must match
 Oncast's bundle ID, version and Developer ID team (`79Q5RV23F9`).

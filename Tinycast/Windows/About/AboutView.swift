@@ -171,7 +171,7 @@ private struct AboutLink: Identifiable {
         AboutLink(
             id: "github", glyph: .brand("BrandGitHub"), title: "GitHub",
             detail: "Oncast repository",
-            destination: .website(URL(string: "https://github.com/gityeop/tinycast")!)),
+            destination: .website(URL(string: "https://github.com/gityeop/oncast")!)),
         AboutLink(
             id: "source", glyph: .symbol("chevron.left.forwardslash.chevron.right"), title: "Source Code & Terms",
             detail: "How to get this version's source",
@@ -191,7 +191,7 @@ private struct AboutLink: Identifiable {
         AboutLink(
             id: "feedback", glyph: .symbol("bubble.left.and.bubble.right"), title: "Feedback",
             detail: "Issues and feedback",
-            destination: .website(URL(string: "https://github.com/gityeop/tinycast/issues")!))
+            destination: .website(URL(string: "https://github.com/gityeop/oncast/issues")!))
     ]
 }
 

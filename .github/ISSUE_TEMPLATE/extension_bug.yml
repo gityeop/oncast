@@ -19,7 +19,7 @@ body:
         - Raycast-internal APIs, private modules and unpublished behaviour
 
         The full list of gaps is in
-        [docs/features/extensions.md](https://github.com/gityeop/tinycast/blob/codex/oncast-stable/docs/features/extensions.md#what-isnt-supported-yet).
+        [docs/features/extensions.md](https://github.com/gityeop/oncast/blob/codex/oncast-stable/docs/features/extensions.md#what-isnt-supported-yet).
         A missing API that Oncast *could* reasonably implement is worth reporting. "It works in
         Raycast" on its own is not.
   - type: checkboxes

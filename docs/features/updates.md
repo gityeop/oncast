@@ -1,10 +1,13 @@
 # Updates
 
-Oncast uses `gityeop/tinycast` as its release-feed repository. Its existing `com.gityeop.tinycast`
+Oncast uses `gityeop/oncast` as its release-feed repository. Its existing `com.gityeop.tinycast`
 bundle is a stable channel. It recognizes `oncast-vMAJOR.MINOR.PATCH` tags, checks daily and supports
 Check for Updates. Installation starts when the user chooses Update Now. The first version with
 this connection is 0.1.1; a 0.1.0 installation needs that update installed manually once.
 The upstream channel and Homebrew notes below describe Tinycast.
+
+**Never create a repository or fork named `gityeop/tinycast` again:** older apps update through GitHub's
+redirect from that name, and reusing it cuts off their updates.
 
 
 Tinycast checks GitHub Releases once a day, offers the newest release for its own channel in a native

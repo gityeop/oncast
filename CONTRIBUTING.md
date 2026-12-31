@@ -1,7 +1,7 @@
 # Contributing to Oncast
 
-Check existing [issues](https://github.com/gityeop/tinycast/issues) and
-[pull requests](https://github.com/gityeop/tinycast/pulls) first. For a new feature or a large change,
+Check existing [issues](https://github.com/gityeop/oncast/issues) and
+[pull requests](https://github.com/gityeop/oncast/pulls) first. For a new feature or a large change,
 open an issue before you write code.
 
 Oncast is based on [Tinycast](https://github.com/abue-ammar/tinycast) and is maintained separately.
