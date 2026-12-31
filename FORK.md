@@ -16,6 +16,11 @@ App UI uses these destinations; original copyright stays in LICENSE and bundled 
 
 See [the deeplink reference](docs/features/deeplinks.md) for supported links and their limits.
 
+## Branches
+
+`codex/oncast-stable` is the default branch and the base for pull requests and releases. `main` is an
+older copy of upstream Tinycast. `native-deeplinks` stays because Oncast 0.2.8 and earlier link to it.
+
 ## Upstream updates — October 8, 2026
 
 Selected changes through upstream `71279c8d` are integrated:

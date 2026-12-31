@@ -1,53 +1,62 @@
 # Oncast
 
-A native macOS launcher maintained by **Sang Yeop Lim**. Oncast adds native command deeplinks,
-**⌘K → Copy Deeplink**, Confetti, and a graphite icon with a white glitch O.
+A free, open source launcher for Mac.
 
-SwiftUI + AppKit, macOS 26+, Swift 6. It runs as a menu-bar accessory and executes Raycast
-extensions natively in JavaScriptCore.
+Open apps, find files, search your clipboard, and run Raycast extensions from one search bar. Add
+widgets above the results to see your calendar, weather, music, and more.
 
-- **Website:** [byyeop.com](https://byyeop.com)
-- **Source code:** [Oncast](https://github.com/gityeop/tinycast/tree/native-deeplinks)
-- **Feedback:** [GitHub Issues](https://github.com/gityeop/tinycast/issues)
-- **Support development:** [Ko-fi](https://ko-fi.com/yeopmac)
+**[Download for Mac](https://byyeop.com/oncast)** · [Website](https://byyeop.com) ·
+[Release notes](https://github.com/gityeop/tinycast/releases)
+
+Requires macOS 26 or later and a Mac with Apple silicon.
 
 ## Features
 
-App launching, global and per-app hotkeys, clipboard history, calculator, notes, snippets,
-quicklinks, window management, file search, calendar, emoji and symbols, camera preview,
-AI chat, quick actions, an embedded Excalidraw editor with local MCP agent access, and Raycast extensions.
+- App launcher with shortcuts, aliases, and favorites
+- 15 built-in widgets in up to two rows
+- Clipboard history for text, images, and files
+- File search with previews
+- Raycast extensions
+- Window management, snippets, quicklinks, notes, and a calculator
+- Optional AI chat with Apple Intelligence, your own API key, or supported tools
+- [Deeplinks](docs/features/deeplinks.md) for running commands from other apps
 
-## Deeplinks
+Many features are off until you turn them on in Settings.
 
-```text
-oncast://command/search-emoji
-oncast://command/open-camera
-oncast://command/confetti
-```
+## Install
 
-Native and installed extension commands expose **Copy Deeplink** in the launcher action menu.
-Existing `tinycast://` and Raycast addresses remain accepted, so existing Leader Key shortcuts
-continue to work. See [supported deeplinks](docs/features/deeplinks.md).
+1. [Download Oncast](https://byyeop.com/oncast). On a Mac, the download starts by itself.
+2. Open the downloaded file and drag Oncast to Applications.
+3. Open Oncast and choose a shortcut.
 
-## Build and run
+Oncast checks for new versions once a day. It installs one only when you choose **Update Now**.
 
-Install full Xcode and XcodeGen, then select Xcode with `xcode-select` or `DEVELOPER_DIR`:
+## Move from Raycast
+
+Oncast can import part of your setup from a Raycast 2.0 or later export. Open
+**Settings → Backup → Import from Raycast**.
+
+## Build from source
+
+You need macOS 26 or later, full Xcode 26, and XcodeGen.
 
 ```sh
 ./script/build_and_run.sh
 ```
 
-The app builds as `Oncast.app`. See [FORK.md](FORK.md) for signing, notarization, verification,
-and existing settings. The bundle identifier remains `com.gityeop.tinycast` to reuse the fork's
-preferences and permission grants. Upstream automatic updates are disabled.
+The script signs with the maintainer's certificate by default. See [FORK.md](FORK.md) to use your own
+and to make release builds.
 
-## License and attribution
+## Feedback
 
-Oncast is based on [Tinycast](https://github.com/abue-ammar/tinycast) by Abue Ammar and remains
-licensed under [AGPL-3.0](LICENSE). Original copyright and third-party notices are retained in
-[NOTICE.md](NOTICE.md), which is included in the app bundle.
+[Report a problem or suggest an idea](https://github.com/gityeop/tinycast/issues) ·
+[Contribute](CONTRIBUTING.md) · [Support development](https://ko-fi.com/yeopmac)
 
-About → Source Code & Terms explains the license and how to obtain the source for a specific build.
-The app includes the full [LICENSE](LICENSE) and [source guide](SOURCE_CODE.md). Release distributors
-must attach the matching `Oncast-source-<identifier>.tar.gz` and its checksum alongside the app;
-see [the release instructions](docs/release.md#oncast-license-and-source-delivery).
+## Credits and license
+
+Oncast is based on [Tinycast](https://github.com/abue-ammar/tinycast) by Abue Ammar and is maintained
+separately by Sang Yeop Lim. It is not affiliated with Raycast.
+
+Oncast is licensed under [AGPL-3.0](LICENSE). Original copyright and third-party notices are kept in
+[NOTICE.md](NOTICE.md). The source for each version is attached to its
+[release](https://github.com/gityeop/tinycast/releases). See the [source guide](SOURCE_CODE.md).
