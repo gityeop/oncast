@@ -110,7 +110,8 @@ enum CalcCurrency {
         "KRW": ["won"],  // 2
         "RON": ["leu", "lei"],  // 2
         "RUB": ["ruble", "rubles"],  // 2
-        "SAR": ["riyal", "riyals"]  // 2
+        "SAR": ["riyal", "riyals"],  // 2
+        "XAU": ["gold"]  // 2
     ]
 
     /// ISO 4217's own names where CLDR differs; the standard is the source of truth.
@@ -149,9 +150,6 @@ enum CalcCurrency {
         ("XMR", "Monero", ["monero"]),
         ("XRP", "XRP", ["ripple"])
     ]
-
-    /// `CurrencyRateStore` builds its request from this, so the two lists cannot drift apart.
-    static let cryptoCodes: [String] = crypto.map(\.code)
 
     /// Lookup by lowercased ident, generated data first so the hand-written tables above win.
     static let byName: [String: CurrencyDef] = {

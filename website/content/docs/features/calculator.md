@@ -158,7 +158,7 @@ Other units include tonnes (`t`), stone (`st`), nautical miles (`nmi`), horsepow
 | `100 USD / 4hr`             | `25 USD/hr`                |
 | `25 USD/hr to EUR/min`      | A rate in another currency |
 
-159 currencies, plus a hand-picked list of crypto.
+162 currencies and metals, plus Bitcoin, Ethereum and other major crypto.
 
 **An amount on its own answers in your Mac's currency.** On a Mac set to Bangladesh, `1 usd` reads
 `122.84 BDT`. If you type your own currency, it answers in US dollars instead, or in euros when you
@@ -180,15 +180,14 @@ Units come before money, so `10 pounds to kg` is weight, `10 pounds to euros` is
 
 ### Rates
 
-Rates are saved on your Mac and refreshed every 24 hours, counted from when they were saved.
-Restarting Tinycast never fetches again early, so opening it with a fresh copy makes **zero**
-network requests.
+Rates come from [Frankfurter](https://frankfurter.dev), which combines daily reference rates from
+central banks and other official sources. They are saved on your Mac and refreshed every 24 hours,
+counted from when they were saved. Restarting Tinycast never fetches again early, so opening it with
+a fresh copy makes **zero** network requests.
 
-Crypto is best effort. If coin prices fail to load, money still works and coins try again in 30
-minutes.
-
-Offline, the last saved rates keep working. With none saved, the card says so instead of guessing. A
-currency with no rate says `No exchange rate for <CODE>.`
+Offline, the last saved rates keep working, and a failed refresh is tried again in 30 minutes. With
+none saved, the card says so instead of guessing. A currency with no rate says
+`No exchange rate for <CODE>.`
 
 Money rounds to two decimals, or four significant digits below a cent, always written out in full:
 `1 IDR to USD` is `0.00005539 USD`, never `5.539e-05`.

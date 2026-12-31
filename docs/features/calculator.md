@@ -20,7 +20,7 @@ in (see Currency below).
   text, so history re-renders in whatever format is chosen later.
 - **`CalcEngine.evaluate` never fetches** — it takes a finished `CurrencyRates?`, nil meaning no
   snapshot has landed yet. `CurrencyRateStore` owns the fetch and the cacheless `.ephemeral` session,
-  and `CurrencyFeed` — pure, so the harness covers it — turns the payloads into that snapshot.
+  and `CurrencyFeed` — pure, so the harness covers it — turns the response into that snapshot.
 - **The time-zone table is Foundation's, never generated and never hand-listed.**
   `TimeZone.knownTimeZoneIdentifiers` already carries the whole IANA database, so `CalcTimeZone`
   builds its city index from that on first use rather than shipping a copy that would rot every time
@@ -494,19 +494,20 @@ A leading sign is swapped back into amount-first order, so `€20 to GBP` and `2
 The table is **generated except for the judgement calls**. `node Scripts/gen-currencies.js` joins three
 sources on the ISO code and emits `CurrencyData.generated.swift`:
 
-- **The fiat rate feed** decides which currencies exist — the same feed the rates come from, so the
+- **The rate feed** decides which currencies exist — the same feed the rates come from, so the
   table can never list something the app can't price.
 - **CLDR's supplemental currency data** decides which of those are still spent. The feed carries no
   retirement metadata and happily quotes codes their countries abandoned years ago, so a code CLDR
   marks live in some region is kept, a code CLDR retired everywhere is dropped, and a code CLDR never
   mentions is also kept — absence of evidence is not retirement, and that distinction is what
   preserves `CNH`, the metals, `XDR` and the Crown Dependencies' pounds, none of which are any
-  region's tender. 159 codes survive.
+  region's tender. The feed mixes coins in with money, so a code CLDR has no name for is taken for a
+  coin and left out. 162 codes survive.
 - **CLDR** (`en`) decides what humans call them: display name, currency sign, singular/plural noun.
   Read from the pinned `cldr-json` checkout, not the host's `Intl`, whose output shifts with the
   local ICU version.
 
-Only _unambiguous_ CLDR data is emitted — 26 signs and 130 nouns. CLDR itself supplies the sign
+Only _unambiguous_ CLDR data is emitted — 26 signs and 131 nouns. CLDR itself supplies the sign
 tie-break: it writes every dollar but USD as `CA$`/`A$`/`NT$`, so plain `$` is claimed by exactly one
 currency. Bare Latin letters CLDR lists as symbols (`P` for BWP, `L` for HNL) are dropped, since a
 letter is indistinguishable from a word to the tokenizer. Accented nouns are emitted both as written
@@ -533,11 +534,10 @@ it implies is carried here instead, with CLDR as its source. The standard code a
 ### Crypto
 
 `CalcCurrency.crypto` is the third hand-written table, and the only one with no external source at
-all: no standards body names a coin, and the feed silently omits any symbol it can't price, so it
-can't even report which exist. The list is therefore a product choice — and it is also the symbol
-list the fetch asks for, since `CurrencyRateStore` builds its request from `cryptoCodes`. The two
-cannot drift apart. A symbol the feed drops reports `No exchange rate for <CODE>.`, exactly like an
-unquoted fiat code, and starts working again on its own if the feed picks it back up.
+all: no standards body names a coin, so the list is a product choice. It is wider than what the feed
+prices: Frankfurter carries only coins with a CME reference rate or futures, plus stablecoins, so BNB,
+BSV, DASH, DOGE, EOS, LUNA, NEO, SHIB, TRX and XMR report `No exchange rate for <CODE>.`, exactly like
+an unquoted fiat code, and start working on their own if the feed picks them up.
 
 Coins join the same `byName` table as `CurrencyDef`s, so every existing path — the sign tokenizer,
 the `BTC1K` prefix split, `parseConversion`, typed arithmetic — works on them unchanged. They are
@@ -581,28 +581,23 @@ erroring about a code the user never typed — an unresolvable region still name
 The fetch runs on a private **cacheless** `URLSession` (`.ephemeral`, `urlCache = nil`) rather than
 `URLSession.shared`, so `currency-rates.json` stays the only copy on disk. The feed serves the table
 `Cache-Control: public, max-age=…`, so the shared session would keep a second copy in the on-disk
-`URLCache` that deleting the snapshot doesn't touch.
+`URLCache` that deleting the snapshot doesn't touch. The session also sends a fixed `User-Agent` and
+`Accept-Language`, because the defaults name the app, the OS build and the user's languages.
 
-Rates come from `CurrencyRateStore` (`Calculator/Service/`, owned by `AppCore`), which issues two
-requests concurrently: the fiat table, keyed `<base><code>` with the base's own row omitted, and the
-coin table, which quotes the **inverse** — one coin priced in the base. `CurrencyFeed` folds both
-into the single units-per-base map `CurrencyRates` stores, inverting the coins on the way in and
-merging them last so a symbol both feeds quote takes the coin feed's own price. One flat table means
+Rates come from [Frankfurter](https://frankfurter.dev), which blends the daily reference rates that
+central banks and other official sources publish. It needs no key, allows use in any app, encourages
+caching, and does not require credit. `CurrencyRateStore` (`Calculator/Service/`, owned by `AppCore`)
+makes one request, `/v2/rates?base=USD`: one row per currency, metal or coin, each in units per dollar.
+`CurrencyFeed` folds the rows into the single map `CurrencyRates` stores. One flat table means
 `convert(_:from:to:)` cross-rates fiat against crypto with no special case anywhere downstream.
 
-The fiat half is required; the coins are best-effort. A run that misses them still answers for the
-session but is **not** written to disk, and retries in **30 minutes** rather than waiting out the day.
-Both halves of that follow from the store scheduling off the newest _whole_ snapshot rather than off
-whatever `rates` currently holds: a partial one answers without resetting the clock, so it can neither
-park the loop for a day nor be reloaded at launch as though it were complete.
-
-The same rule absorbs a cached snapshot written before crypto existed. It still prices fiat, so it is
-served rather than discarded — but it counts as no age at all, so the store re-fetches immediately
-instead of trusting a `fetchedAt` that says the table is hours fresh. `CurrencyFeed.pricesCoins` is
-that test, and it is sound only because a partial snapshot is never persisted.
+A failed request, an error body or a table with no usable row changes nothing: the last snapshot keeps
+answering and the store retries in **30 minutes**. A good one replaces the last whole rather than
+merging into it, so a currency the feed no longer carries stops answering instead of freezing at an
+old rate.
 
 The table is cached at `~/Library/Caches/<bundle-id>/currency-rates.json` and refreshed every 24h.
-The feed republishes about once a day, so a tighter interval would cost requests without returning
+These are daily reference rates, so a tighter interval would cost requests without returning much
 newer numbers. Age is measured from the persisted `fetchedAt`, not from launch, so relaunching
 Tinycast never re-fetches a snapshot that is still fresh — a cold start with a same-day cache makes
 zero requests. Offline, the last snapshot keeps answering; with no snapshot at all the card says so

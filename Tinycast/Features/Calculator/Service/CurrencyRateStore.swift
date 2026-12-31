@@ -4,13 +4,9 @@ import Foundation
 @MainActor
 @Observable
 final class CurrencyRateStore {
-    private nonisolated static let fiatEndpoint = URL(
-        string: "https://backend.raycast.com/api/v1/currencies")!
-    /// Asked for by the app's own crypto table, so the request and the table cannot drift apart.
-    private nonisolated static let cryptoEndpoint = URL(
-        string: "https://backend.raycast.com/api/v1/currencies/crypto?symbols="
-            + CalcCurrency.cryptoCodes.joined(separator: ","))!
-    /// Daily, measured from `completedAt`, so relaunching never re-fetches a snapshot still fresh.
+    private nonisolated static let endpoint = URL(
+        string: "https://api.frankfurter.dev/v2/rates?base=\(CurrencyFeed.base)")!
+    /// Daily, measured from `fetchedAt`, so relaunching never re-fetches a snapshot still fresh.
     private static let refreshInterval: TimeInterval = 24 * 3600
     /// Shorter retry, so a machine offline at launch picks rates up soon after it reconnects.
     private static let retryInterval: TimeInterval = 30 * 60
@@ -20,8 +16,6 @@ final class CurrencyRateStore {
 
     private let fileURL: URL
     @ObservationIgnored private var pump: Task<Void, Never>?
-    /// Drives the schedule: a partial snapshot answers, but only a whole one resets the clock.
-    @ObservationIgnored private var completedAt: Date?
 
     init() {
         fileURL = AppPaths.caches().appendingPathComponent("currency-rates.json")
@@ -29,8 +23,6 @@ final class CurrencyRateStore {
             let cached = try? JSONDecoder().decode(CurrencyRates.self, from: data)
         else { return }
         rates = cached
-        // A cache from before coins existed still prices fiat, but has to be replaced at once.
-        if CurrencyFeed.pricesCoins(cached) { completedAt = cached.fetchedAt }
     }
 
     func start() {
@@ -39,7 +31,7 @@ final class CurrencyRateStore {
         pump = Task { [weak self] in
             while !Task.isCancelled, let self {
                 // Clamped, so a future-stamped snapshot can't park the loop past one interval.
-                let age = max(0, self.completedAt.map { Date().timeIntervalSince($0) } ?? .infinity)
+                let age = max(0, self.rates.map { Date().timeIntervalSince($0.fetchedAt) } ?? .infinity)
                 guard age >= Self.refreshInterval else {
                     try? await Task.sleep(for: .seconds(Self.refreshInterval - age))
                     continue
@@ -51,12 +43,9 @@ final class CurrencyRateStore {
     }
 
     private func fetchAndStore() async -> Bool {
-        guard let result = await Self.fetch() else { return false }
-        rates = result.rates
-        // Never persist a coin-less run: `pricesCoins` reads the cache as whole by definition.
-        guard result.complete, let data = try? JSONEncoder().encode(result.rates) else { return false }
-        completedAt = result.rates.fetchedAt
-        try? data.write(to: fileURL, options: .atomic)
+        guard let snapshot = await Self.fetch() else { return false }
+        rates = snapshot
+        try? JSONEncoder().encode(snapshot).write(to: fileURL, options: .atomic)
         return true
     }
 
@@ -64,23 +53,18 @@ final class CurrencyRateStore {
     private nonisolated static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
+        config.httpShouldSetCookies = false
+        // The defaults name the app, the OS build and the user's languages.
+        config.httpAdditionalHeaders = ["User-Agent": "CurrencyRates", "Accept-Language": "en"]
         return URLSession(configuration: config)
     }()
 
     /// Off-main via `URLSession`; only the plain-value `CurrencyRates` crosses back.
-    private nonisolated static func fetch() async -> (rates: CurrencyRates, complete: Bool)? {
-        async let fiat = body(of: fiatEndpoint)
-        async let crypto = body(of: cryptoEndpoint)
-        let (fiatData, cryptoData) = await (fiat, crypto)
-        guard let fiatData else { return nil }
-        return try? CurrencyFeed.snapshot(fiat: fiatData, crypto: cryptoData, now: Date())
-    }
-
-    private nonisolated static func body(of url: URL) async -> Data? {
-        let request = URLRequest(url: url, timeoutInterval: 20)
+    private nonisolated static func fetch() async -> CurrencyRates? {
+        let request = URLRequest(url: endpoint, timeoutInterval: 20)
         guard let (data, response) = try? await session.data(for: request),
             let http = response as? HTTPURLResponse, http.statusCode == 200
         else { return nil }
-        return data
+        return try? CurrencyFeed.snapshot(from: data, now: Date())
     }
 }
